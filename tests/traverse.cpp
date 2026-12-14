@@ -80,21 +80,51 @@ int main()try{
     Island map;map.build(fs);
     Routes routes(map);logMessage("Connected sample points %d",routes.connected);
     Simulation g;g.init(map,fs,false);
-    auto check=[&](vec2 end,int home){
+    auto check=[&](vec2 end,int home,bool live=false){
         auto path=routes.to(end);
         if(home>=0)path.push_back(sites[home].center+vec2(0,1.6f));
         g.restart(false);
-        float distance=0;
-        for(auto p:path){
+        float distance=0,peakRain=0,highPoint=0;
+        int drinks=0;
+        auto collect=[&](Form type){
+            const Item* found=nullptr;
+            for(const auto& item:map.items)if(item.type==type &&
+                (!found || length(item.pos-g.player())<length(found->pos-g.player())))found=&item;
+            require(found && length(found->pos-g.player())<3.5f,"provisions out of reach");
+            vec3 d=found->pos-g.player();
+            g.save.yaw=atan(d.x,-d.z);
+            g.makeFrame();
+            vec3 uv=g.frame.view.screen(found->pos+up*.095f);
+            require(uv.z>0 && uv.x>0 && uv.x<1 && uv.y>0 && uv.y<1,"offscreen provisions");
+            g.tap(vec2(uv));
+            require(g.gone[found->id]>g.save.elapsed,"missed provisions");
+            g.advance(.94f);
+        };
+        if(live){
+            g.advance(1);
+            collect(Nut);
+            path.insert(path.begin(),{vec2(27.36f,1250.72f),strand});
+        }
+        for(size_t i=0;i<path.size();i++){
+            vec2 p=path[i];
             float start=length(p-plane(g.player()));
             int ticks=int(160+start*40);
             while(ticks-->0){
                 vec2 delta=p-plane(g.player());
                 if(length(delta)<.145f)break;
                 g.save.yaw=atan(delta.x,-delta.y);
-                g.moveAxis=vec2(0,-.61f);
+                g.moveAxis=vec2(0,live?-.62f-.28f*ramp(.42f,1.28f,length(delta)):-.61f);
                 vec3 prev=g.player();
-                g.walkStep(1.f/30);
+                if(live){
+                    if(g.save.vitals.drinking<.47f && g.save.stock[Water]){
+                        g.useSlot(Water);++drinks;
+                    }
+                    if(g.save.vitals.eating<.5f && g.save.stock[Fruit])g.useSlot(Fruit);
+                    g.advance(1.f/30);
+                    peakRain=max(peakRain,g.storm);
+                    highPoint=max(highPoint,g.player().y);
+                    require(!g.respawn && g.save.vitals.health>0,"perished on crossing");
+                }else g.walkStep(1.f/30);
                 distance+=length(g.player()-prev);
             }
             if(ticks<0){
@@ -103,14 +133,24 @@ int main()try{
                            x.x,x.y,x.z,p.x,p.y,end.x,end.y);
                 throw std::runtime_error("disconnected route");
             }
+            if(live && i==0){
+                g.moveAxis=vec2(0);g.advance(.5f);
+                collect(Flask);
+            }
         }
         g.moveAxis=vec2(0);
-        for(int j=0;j<30;++j)g.walkStep(1.f/30);
+        if(live)g.advance(1);
+        else for(int j=0;j<30;++j)g.walkStep(1.f/30);
         if(home>=0)require(map.houses[home].inside(g.player()+up*.4f),"missed doorway");
         else require(map.land.spring(plane(g.player()))>=0,"missed pool");
-        logMessage("Reached %s at %.0f,%.0f after %.0f m on foot",home>=0?"house":"spring",end.x,end.y,distance);
+        if(live){
+            logMessage("Crossed %.0f m in %.1f s, high point %.1f m, rain %.2f, drinks %d, health %.2f",
+                       distance,g.save.elapsed,highPoint,peakRain,drinks,g.save.vitals.health);
+            require(g.inCover && distance>2600.f && drinks>0 && peakRain>.8f,"incomplete crossing");
+        }else logMessage("Reached %s at %.0f,%.0f after %.0f m on foot",home>=0?"house":"spring",end.x,end.y,distance);
     };
     for(int i=0;i<int(sites.size());i++)check(sites[i].center+vec2(0,13.4f),i);
     for(auto p:springs)check(p,-1);
+    check(sites.back().center+vec2(0,13.4f),int(sites.size())-1,true);
     return 0;
 }catch(const std::exception& e){logMessage("Traversal failed: %s",e.what());return 1;}
