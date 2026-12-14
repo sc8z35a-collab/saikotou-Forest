@@ -2,10 +2,12 @@
 // Output is RGB(A) scanlines in OpenGL order with a companion 48 kHz PCM track.
 #include "host.hpp"
 #include "audio.hpp"
+#include "strand_walk.hpp"
 #include <cstdio>
 using namespace isle;
 int main(int argc,char** argv)try{
-    require(argc==6,"record WIDTH HEIGHT FPS FRAMES AUDIO");
+    bool walk=argc==7&&string(argv[6])=="walk";
+    require(argc==6||walk,"record WIDTH HEIGHT FPS FRAMES AUDIO [walk]");
     int w=std::stoi(argv[1]),h=std::stoi(argv[2]),fps=std::stoi(argv[3]),n=std::stoi(argv[4]);
     require(w>=2&&h>=2&&fps>0&&fps<=120&&48000%fps==0&&n>0,"bad video format");
     std::ofstream audio(argv[5],std::ios::binary);
@@ -18,8 +20,11 @@ int main(int argc,char** argv)try{
     game.aspect=float(w)/h;game.sound=[&](Sound s){mix.play(s);};
     Bytes raw(size_t(w)*h*4);
     vector<float> signal(2*48000/fps);
+    StrandWalk route;
+    if(walk)route.start(game,fps);
     double start=now();
     for(int i=0;i<n;i++){
+        if(walk)route.input(game,float(i)/fps);
         game.makeFrame();mix.update(game);
         r.render(game.frame);
         glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,raw.data());
@@ -29,9 +34,11 @@ int main(int argc,char** argv)try{
             mix.mix(signal.data()+2*k,min(192,48000/fps-k));
         audio.write(reinterpret_cast<const char*>(signal.data()),signal.size()*sizeof(float));
         require(audio.good(),"audio track");
-        if(i%fps==0)logMessage("Frame %d of %d, %.1f seconds elapsed",i,n,now()-start);
+        if(i%fps==0)logMessage("Frame %d of %d, %.1f seconds elapsed, position %.2f %.2f",
+                i,n,now()-start,game.player().x,game.player().z);
         game.advance(1.f/fps);
     }
+    if(walk&&n>=fps*24)route.finish(game);
     r.destroy();
     return 0;
 }catch(const std::exception& e){logMessage("%s",e.what());return 1;}

@@ -1,5 +1,6 @@
 #include "host.hpp"
 #include "audio.hpp"
+#include "strand_walk.hpp"
 #include <fstream>
 #include <filesystem>
 
@@ -77,6 +78,17 @@ int main(int argc,char** argv)try{
     walkTo({21,1226});walkTo({14,1212});walkTo({14,1204});walkTo({14,1196});
     require(g.inCover,"uninterrupted beach walk into cabin");
     logMessage("Walked from wash-up to cabin floor without relocating the actor");
+    for(int fps:{24,30,60}){
+        g.restart();
+        StrandWalk route;
+        route.start(g,fps);
+        for(int i=0;i<24*fps;i++){
+            route.input(g,float(i)/fps);
+            g.advance(1.f/fps);
+        }
+        logMessage("Two-finger replay %d fps, arrived at %.2f, %.2f",fps,g.player().x,g.player().z);
+        route.finish(g);
+    }
     g.save.solar=11.f;g.save.elapsed=118.1f;
     g.climate(.32f);g.makeFrame();
     require(g.storm>.85f&&g.save.vitals.soaked==0.f,"dry cabin in rain");

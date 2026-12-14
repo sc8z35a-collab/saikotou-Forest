@@ -21,7 +21,9 @@ mkdir -p "$build"
 objects=()
 object() {
     local f="$1" o="$build/$(basename "$1").o"
-    if [[ ! -s "$o" || "$f" -nt "$o" || -n "$(find native tests -name '*.hpp' -newer "$o" -print -quit)" ]];then
+    local headers=(native)
+    if [[ "$f" == tests/* ]]; then headers+=(tests); fi
+    if [[ ! -s "$o" || "$f" -nt "$o" || -n "$(find "${headers[@]}" -name '*.hpp' -newer "$o" -print -quit)" ]];then
         "$cxx" "${flags[@]}" -c "$f" -o "$o.tmp"
         mv "$o.tmp" "$o"
     fi
@@ -57,13 +59,15 @@ capture)
     ;;
 record)
     linktest record
+    video=arrival
+    if [[ "${1:-}" == walk ]];then video=walk;fi
     width="${WIDTH:-1280}"; height="${HEIGHT:-640}"; fps="${FPS:-24}"
     frames="${FRAMES:-$((fps * 24))}"
-    "$build/record" "$width" "$height" "$fps" "$frames" "$out/sound.f32" |
+    "$build/record" "$width" "$height" "$fps" "$frames" "$out/sound.f32" "$@" |
         ffmpeg -v warning -y -f rawvideo -pix_fmt rgba -video_size "${width}x${height}" -framerate "$fps" -i - \
             -vf vflip -c:v libx264 -preset fast -crf 18 -threads 2 -pix_fmt yuv420p "$out/film.mp4"
     ffmpeg -v warning -y -i "$out/film.mp4" -f f32le -ar 48000 -ac 2 -i "$out/sound.f32" \
-        -c:v copy -c:a aac -b:a 160k -movflags +faststart -shortest "$out/arrival.mp4"
+        -c:v copy -c:a aac -b:a 160k -movflags +faststart -shortest "$out/$video.mp4"
     ;;
-*) echo "Usage: tools/test-native.sh [test | traverse | capture SCENE... | record]" >&2; exit 2;;
+*) echo "Usage: tools/test-native.sh [test | traverse | capture SCENE... | record [walk]]" >&2; exit 2;;
 esac

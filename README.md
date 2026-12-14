@@ -2,7 +2,7 @@
 
 波打ち際で目を覚ます。振り返ると、砂に乗り上げた舟がある。
 
-[Android 版をダウンロード](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/codex/island-survival/distribution/Saikotou-Forest.apk)　·　[SHA-256](distribution/SHA256SUMS)
+[Android 版をダウンロード（23.43 MB）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/codex/island-survival/distribution/Saikotou-Forest.apk)　·　[SHA-256](distribution/SHA256SUMS)
 
 ![沖合から見た島](docs/screens/island.jpg)
 
@@ -21,9 +21,17 @@ APK を端末に保存して開き、Android のインストール画面に従�
 
 ![木造家屋の手前と屋根の奥のヤシ](docs/screens/islander.jpg)
 
+![高床式の木造家屋に入ったところ](docs/screens/inside.jpg)
+
+![蔦の絡まる石造りの邸宅](docs/screens/villa.jpg)
+
+![2 階の回廊と奥の部屋](docs/screens/loft.jpg)
+
 ![海から森へ](docs/screens/landfall.jpg)
 
 ![ヤシの葉を葺いた小屋](docs/screens/shelter.jpg)
+
+![日没間近の波打ち際](docs/screens/dusk.jpg)
 
 ![Android エミュレーター上での操作画面](docs/screens/android.jpg)
 
