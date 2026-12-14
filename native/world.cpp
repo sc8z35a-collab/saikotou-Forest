@@ -192,6 +192,19 @@ void Island::grow(){
             plant(t,land.point(p,-.053f),rnd(0,tau),vec3(height),shade);
         }
     }
+    // Append fallen fronds after the original items to preserve save indices.
+    initialItems=itemCount;
+    vector<vec2> fronds{{16.3f,1230.4f},{31.5f,1227.2f},{1.5f,1219.f},{34.3f,1240.2f}};
+    Random rake(12750813u);
+    for(auto& cell:cells)for(auto& prop:cell.props){
+        if(prop.type!=Coconut||rake()>.46f)continue;
+        float direction=rake(0,tau);
+        vec2 p=plane(prop.pos()+lateral(direction)*rake(1.6f,3.55f));
+        float y=land.at(p);
+        if(y>1.5f&&land.depth(p)<0&&land.normal(p).y>.966f&&open(p)&&!blocked(p,y,.77f,.36f))
+            fronds.push_back(p);
+    }
+    for(vec2 p:fronds)item(PalmBundle,land.point(p,.058f),rake(0,tau));
     logMessage("Forest %d trees, %d boulders, %d reusable item slots",totals[0]+totals[1]+totals[2]+totals[3]+totals[4]+totals[5],totals[6]+totals[7]+totals[8],itemCount);
 }
 void Island::detail(PlantPatch& patch,int x,int z)const{

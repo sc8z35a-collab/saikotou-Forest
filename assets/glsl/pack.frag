@@ -6,7 +6,7 @@ uniform highp sampler2DArray uKit,uTiles;
 uniform float uOpen,uAspect;
 uniform vec2 uStick,uAxis,uFoods;
 uniform float uStatus[5];
-uniform int uStock[8];
+uniform int uStock[10];
 uniform vec3 uFlags;
 uniform float uPx;
 float sat(float v){return clamp(v,0.,1.);}
@@ -59,7 +59,7 @@ void main(){
     float size=min(.182,(uAspect-.22)/5.72);
     float k=size/.182;
     p/=k;q/=k;
-    float panel=rounded(p,vec2(.409,.281),.047);
+    float panel=rounded(p,vec2(.500,.281),.047);
     vec2 uv=q*vec2(1.31,1.61)+.2;
     vec3 leather=texture(uTiles,vec3(uv,37.)).rgb;
     vec3 canvas=texture(uTiles,vec3(uv*1.62,35.)).rgb;
@@ -67,11 +67,11 @@ void main(){
         col=leather*.71;
         col+=.10*edge(abs(panel+.005)-.002);
         col*=mix(.67,1.,smoothstep(-.007,.016,-panel));
-        float inset=rounded(p,vec2(.387,.257),.031);
+        float inset=rounded(p,vec2(.478,.257),.031);
         if(inset<0.)col=mix(col*.54,canvas*vec3(.66,.68,.59),smoothstep(.0,.019,-inset));
         float dash=step(.43,fract((p.x+p.y)*107.));
         col=mix(col,ivory,.64*dash*edge(abs(panel+.013)-.00095));
-        vec2 rivet=abs(p)-vec2(.381,.251);
+        vec2 rivet=abs(p)-vec2(.472,.251);
         col=mix(col,vec3(.14,.095,.063),edge(length(rivet)-.009));
         col=mix(col,ivory*(.68-rivet.y*54.),edge(length(rivet)-.006));
         alpha=t;
@@ -88,18 +88,18 @@ void main(){
             col=mix(col,ivory,emblem(i,v));
         }
         float row=float(q.y>=0.);
-        float column=floor(q.x/.182+2.);
-        if(abs(q.x)<.364&&abs(q.y)<.182){
-            int cell=int(column+row*4.);
+        float column=clamp(floor(q.x/.182+2.5),0.,4.);
+        if(abs(q.x)<.455&&abs(q.y)<.182){
+            int cell=column==4.?8+int(row):int(column+row*4.);
             int count=uStock[cell];
-            vec2 d=q-vec2((column-1.5)*.182,(row-.5)*.182);
+            vec2 d=q-vec2((column-2.)*.182,(row-.5)*.182);
             float pocket=rounded(d,vec2(.0845,.084),.017);
             vec3 rim=mix(leather*.59,canvas*.35,smoothstep(.0,.007,-pocket));
             col=mix(col,rim,edge(pocket));
             col+=.095*edge(abs(pocket+.003)-.0012);
             if(pocket<-.003){
                 vec2 item=(d+vec2(0.,.005))/.141+.5;
-                float sprite=cell==1?uFoods.x:cell==2?uFoods.y:float(cell);
+                float sprite=cell==1?uFoods.x:cell==2?uFoods.y:cell>=8?float(cell+3):float(cell);
                 vec4 img=texture(uKit,vec3(clamp(item,.001,.999),sprite));
                 bool enabledSlot=count>0||(cell==0&&uFlags.z>.5)||cell==7;
                 if(cell==6)enabledSlot=uFlags.x>.5||uFlags.y>.5;
@@ -107,8 +107,8 @@ void main(){
                 vec3 icon=img.rgb/max(.02,img.a);
                 col*=1.-.5*texture(uKit,vec3(clamp(item-vec2(.023,.042),.001,.999),sprite)).a;
                 col=mix(col,enabledSlot?icon*1.11:mix(icon,ivory,.21),a*(enabledSlot?1.:.31));
-                if(cell<=5){
-                    int cap=cell==0?4:cell==4?12:cell==2?6:8;
+                if(cell<=5||cell==8){
+                    int cap=cell==0?4:cell==4?12:cell==2||cell==8?6:8;
                     float index=floor(d.x/.010+float(cap)*.5);
                     if(index>=0.&&index<float(cap)){
                         float dx=d.x-(index-float(cap)*.5+.5)*.010;

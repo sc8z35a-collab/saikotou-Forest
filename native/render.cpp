@@ -62,7 +62,7 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     pack.create(files,"screen.vert","pack.frag");
     glCheck("programs");
     mats.loadArray(files,"surf/%02d.webp",512,512,SurfaceCount);
-    kit.loadArray(files,"kit/%d.webp",256,256,11,false);
+    kit.loadArray(files,"kit/%d.webp",256,256,13,false);
     normals.loadArray(files,"surf/n%d.webp",512,512,5);
     foliage.loadArray(files,"flora/%02d.webp",512,512,16+treeCount,false);
     skies.loadArray(files,"world/sky%d.webp",2048,512,4,false,false);
@@ -322,7 +322,7 @@ void Renderer::render(const Frame& f){
         pack.set("uFoods",vec2(ui.foodIcon,ui.mealIcon));
         pack.set("uFlags",vec3(ui.canLight,ui.nearHeat,ui.withBottle));
         for(int i=0;i<5;i++)pack.set("uStatus["+std::to_string(i)+"]",ui.status[i]);
-        for(int i=0;i<8;i++)pack.set("uStock["+std::to_string(i)+"]",ui.stock[i]);
+        for(int i=0;i<10;i++)pack.set("uStock["+std::to_string(i)+"]",ui.stock[i]);
         flat();glDisable(GL_BLEND);
     }
     glCheck("frame");

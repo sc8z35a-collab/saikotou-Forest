@@ -19,7 +19,7 @@ int pocket(Form type){
 }
 }
 void Simulation::init(const Island& map,const Storage& fs,bool useSave){
-    island=&map;disk=fs;actor.create();fireProto=makeGoods(FireRing);
+    island=&map;disk=fs;actor.create();fireProto=makeGoods(FireRing);shelterProto=makeShelter();
     restart();
     if(useSave&&restore()){
         intro=duration;settled=true;camBase=player().y;overlay=1;
@@ -127,6 +127,12 @@ void Simulation::replenish(){
 void Simulation::pick(const Item& item){
     if(item.id<0||gone[item.id]>save.elapsed)return;
     if(item.type==WovenBed){restAtBed();return;}
+    if(item.type==PalmBundle){
+        if(save.fronds>=stockLimit(Thatch))return;
+        save.fronds=min(stockLimit(Thatch),save.fronds+2);
+        gone[item.id]=save.elapsed+hourLength*14;
+        grabbing=1;event(Take);return;
+    }
     int slot=pocket(item.type);
     if(slot<0)return;
     int& n=save.stock[slot];
@@ -166,9 +172,10 @@ bool Simulation::useFire(int i){
 bool Simulation::buildFire(){
     int nearby=nearestFire(3.25f);
     if(nearby>=0)return useFire(nearby);
-    if(save.stock[Wood]<2||!save.stock[Rocks]||inWater||!contact)return false;
+    if(save.stock[Wood]<2||!save.stock[Rocks]||inWater||!contact||inCover)return false;
     vec2 p=plane(player()+forward(save.yaw)*1.51f);
     float y=world().land.at(p);
+    for(auto& hut:save.huts)if(hut.built&&length(hut.center-lift(p,y))<3.31f)return false;
     if(world().land.water(p)>y-.27f||world().land.normal(p).y<.89f||abs(player().y-y)>.65f||
        world().blocked(p,y,1.25f,.42f)||world().inside(lift(p,y+.5f)))return false;
     auto it=std::find_if(save.camps.begin(),save.camps.end(),[](const Camp& c){return !c.built;});
@@ -199,6 +206,8 @@ void Simulation::useSlot(int k){
     }
     if(k==Clams)success=save.stock[Meal]<stockLimit(Meal)&&useFire(nearestFire(3.25f,true));
     if(k==Wood||k==Rocks||k==Heat)success=buildFire();
+    if(k==Hut)success=manageShelter();
+    if(k==Thatch)success=currentShelter()<0&&manageShelter();
     if(k==Lantern){
         success=!inWater;
         if(success){save.lantern=!save.lantern;event(Chime);}
@@ -215,6 +224,8 @@ void Simulation::useWorld(vec2 p){
         if(sp.z<.01)return 100.f;
         return length((vec2(sp)-p)*vec2(aspect,1.f));
     };
+    int site=currentShelter();
+    if(site>=0&&score(save.huts[site].bed())<.256f){restAtBed();return;}
     int index=nearestFire(3.36f);
     if(index>=0&&score(save.camps[index].place+up*.28f)<.21f){
         useFire(index);return;
@@ -274,11 +285,20 @@ void Simulation::walkStep(float dt){
     }
     vec2 start=plane(player());
     vec2 move=plane(velocity)*dt;
+    auto floorY=[&](vec2 q,float step){
+        float y=world().ground(q,player().y,step);
+        for(auto& hut:s.huts)if(hut.built){
+            float board=hut.deck(q);
+            if(board<=player().y+step)y=max(y,board);
+        }
+        return y;
+    };
     auto attempt=[&](vec2 q){
-        float y=world().ground(q,player().y,contact?jumpStep:.164f);
+        float y=floorY(q,contact?jumpStep:.164f);
         float base=contact?max(y,player().y-.26f):player().y;
         if(y>player().y+(contact?jumpStep:.177f))return false;
         if(world().blocked(q,base+.024f,1.707f,.268f))return false;
+        for(auto& hut:s.huts)if(hut.blocks(lift(q,base+.024f),1.707f,.268f))return false;
         s.position.x=q.x;s.position.z=q.y;
         return true;
     };
@@ -289,7 +309,7 @@ void Simulation::walkStep(float dt){
     vec2 q=plane(player());
     float actual=length(q-start)/max(dt,.00001f);
     speed=approach(speed,actual,13,dt);
-    float ground=world().ground(q,player().y,contact?jumpStep:.173f);
+    float ground=floorY(q,contact?jumpStep:.173f);
     float water=world().land.water(q);
     bool swim=water-ground>1.24f&&player().y<water-.52f;
     if(swim){
@@ -304,6 +324,8 @@ void Simulation::walkStep(float dt){
         vertical-=12.6f*dt;
         s.position.y+=vertical*dt;
         if(vertical>0&&world().blocked(q,s.position.y+1.56f,.225f,.19f))vertical=0;
+        if(vertical>0)for(auto& hut:s.huts)
+            if(hut.blocks(s.position+up*1.56f,.225f,.19f))vertical=0;
         if(s.position.y<=ground){s.position.y=ground;touchdown();}
     }
     inWater=swim;
@@ -377,15 +399,29 @@ View Simulation::follow()const{
             }
         }
     }
+    auto camera=[&](vec3 from,vec3 to,float radius=.14f){
+        vec3 end=world().camera(from,to,radius);
+        for(auto& hut:save.huts){
+            if(!hut.built||length(hut.center-from)>7)continue;
+            vec3 arm=end-from;
+            int n=1+int(length(arm)/.08f);
+            for(int j=1;j<=n;j++){
+                if(hut.blocks(from+arm*(float(j)/n)-up*radius,2.f*radius,radius)){
+                    end=from+arm*(float(j-1)/n);break;
+                }
+            }
+        }
+        return end;
+    };
     vec3 behind=center-dir*distance+up*.122f;
     vec3 ideal=behind+right*offset;
-    vec3 eye=world().camera(center,ideal,.205f);
+    vec3 eye=camera(center,ideal,.205f);
     if(length(eye-ideal)>.053f){
         // Shoulder against a wall. Keep useful distance down the corridor by
         // moving the lens towards the spine before pulling it into the actor.
-        vec3 mid=world().camera(center,behind,.205f);
-        vec3 candidate=world().camera(mid,mid+right*offset,.205f);
-        candidate=world().camera(center,candidate,.205f);
+        vec3 mid=camera(center,behind,.205f);
+        vec3 candidate=camera(mid,mid+right*offset,.205f);
+        candidate=camera(center,candidate,.205f);
         if(length(candidate-center)>length(eye-center)+.064f){
             eye=candidate;
             offset=dot(eye-center,right);
@@ -394,7 +430,7 @@ View Simulation::follow()const{
     float d=length(eye-center);
     if(d<.68f){
         vec3 upCenter=center+up*.232f;
-        vec3 second=world().camera(upCenter,upCenter+right*(offset*.77f)-dir*.87f);
+        vec3 second=camera(upCenter,upCenter+right*(offset*.77f)-dir*.87f);
         if(length(second-upCenter)>d)eye=second;
     }
     float water=world().land.water(plane(eye));
@@ -491,6 +527,12 @@ void Simulation::dynamicProps(){
     auto& b=details.solid;
     b.clear();details.leaf.clear();
     frame.fire=vec4(0,-99,0,0);
+    for(auto& hut:save.huts){
+        if(!hut.built||dist2(hut.center,frame.view.eye)>square(167.f))continue;
+        mat3 orientation=mat3(rotate(mat4(1),-hut.yaw,up));
+        b.append(shelterProto.solid,hut.center,orientation);
+        details.leaf.append(shelterProto.leaf,hut.center,orientation);
+    }
     float closest=1e9f;
     for(auto& c:save.camps){
         if(!c.built||dist2(c.place,frame.view.eye)>square(74.f))continue;
@@ -581,6 +623,8 @@ void Simulation::makeFrame(){
     f.pack.status[3]=v.temperature;f.pack.status[4]=v.stamina;
     for(int i=0;i<6;i++)f.pack.stock[i]=save.stock[i];
     f.pack.stock[6]=1;f.pack.stock[7]=save.lantern;
+    f.pack.stock[Thatch]=save.fronds;
+    f.pack.stock[Hut]=currentShelter()>=0?2:(save.stock[Wood]>=4&&save.fronds>=3&&!inWater&&!inCover);
     int kind=save.stock[Fruit]?int(save.gathered&3u):0;
     f.pack.foodIcon=kind==1?8:kind==2?9:1;
     f.pack.mealIcon=save.stock[Meal]&&(save.meals&1u)?10:2;
@@ -593,7 +637,7 @@ void Simulation::makeFrame(){
 
 namespace {
 struct Header {
-    uint32_t magic=0x54534f46U, version=4, size=0, count=0,checksum=0;
+    uint32_t magic=0x54534f46U, version=5, size=0, count=0,checksum=0;
 };
 }
 bool Simulation::store()const{
@@ -619,17 +663,22 @@ bool Simulation::restore(){
     if(!in)return false;
     Header h;
     in.read(reinterpret_cast<char*>(&h),sizeof(h));
-    if(!in||h.magic!=Header{}.magic||h.count!=gone.size())return false;
-    bool legacy=h.version==3&&h.size==offsetof(Expedition,gathered);
-    if(!legacy&&(h.version!=Header{}.version||h.size!=sizeof(save)))return false;
-    Bytes raw(h.size+sizeof(float)*gone.size());
+    if(!in||h.magic!=Header{}.magic)return false;
+    bool legacy=h.count==uint32_t(world().initialItems)&&
+        ((h.version==3&&h.size==offsetof(Expedition,gathered))||
+         (h.version==4&&h.size==offsetof(Expedition,fronds)));
+    if(!legacy&&(h.version!=Header{}.version||h.size!=sizeof(save)||h.count!=gone.size()))return false;
+    Bytes raw(h.size+sizeof(float)*h.count);
     if(!in.read(reinterpret_cast<char*>(raw.data()),raw.size())||h.checksum!=crc32(0,raw.data(),uInt(raw.size())))return false;
     Expedition state;
     std::memcpy(&state,raw.data(),h.size);
     if(!std::isfinite(state.elapsed)||!std::isfinite(state.solar)||!std::isfinite(length(state.position))||
        abs(state.position.x)>1370||abs(state.position.z)>2290||abs(state.position.y)>248||state.vitals.health<=0)return false;
     for(int i=0;i<6;i++)if(state.stock[i]<0||state.stock[i]>stockLimit(i))return false;
-    std::memcpy(gone.data(),raw.data()+h.size,sizeof(float)*gone.size());
+    if(state.fronds<0||state.fronds>stockLimit(Thatch))return false;
+    for(auto& hut:state.huts)if(!std::isfinite(length(hut.center))||!std::isfinite(hut.yaw))return false;
+    std::fill(gone.begin(),gone.end(),0);
+    std::memcpy(gone.data(),raw.data()+h.size,sizeof(float)*h.count);
     save=state;return true;
 }
 } // namespace isle

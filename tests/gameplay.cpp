@@ -165,6 +165,35 @@ int main(int argc,char** argv)try{
     require(next.frame.pack.mealIcon==10,"food order after restore");
     std::ofstream(saveFolder/"strand.sav",std::ios::trunc)<<"partial";
     require(!next.restore(),"corrupt save accepted");
+    set(strand);
+    int bundles=0;
+    for(auto& o:island.items)if(o.type==PalmBundle){
+        g.pick(o);
+        if(++bundles==2)break;
+    }
+    require(g.save.fronds==4&&bundles==2,"palm sheaves");
+    require(!g.manageShelter()&&g.save.fronds==4,"invalid craft consumed thatch");
+    g.save.stock[Wood]=7;
+    g.togglePack();g.tap(slotCenter(Hut,g.aspect));
+    require(g.save.huts[0].built&&!g.inventory&&g.save.fronds==1&&g.save.stock[Wood]==3,"shelter craft");
+    auto shelter=g.save.huts[0];
+    motion({0,-.61f},2.16f);
+    logMessage("Shelter floor %.2f, position %.2f %.2f %.2f",shelter.center.y,g.player().x,g.player().y,g.player().z);
+    require(g.inCover&&g.currentShelter()==0,"walk into shelter");
+    require(g.store(),"save shelter");
+    Simulation reload;reload.init(island,disk,true);
+    require(reload.inCover&&reload.currentShelter()==0&&reload.save.fronds==1,"restore shelter");
+    g.makeFrame();
+    vec2 bed=g.frame.view.screen(shelter.bed());
+    float bedtime=g.save.solar;g.tap(bed);frames(3.f);
+    require(g.save.solar>bedtime+5.f,"shelter rest");
+    require(g.manageShelter()&&!g.inCover&&g.save.stock[Wood]==6&&g.save.fronds==3,"salvage shelter");
+    set({14,1195},0,1.38f);
+    g.save.fronds=5;g.save.stock[Wood]=7;g.inCover=true;
+    require(!g.manageShelter()&&g.save.stock[Wood]==7,"building inside a house");
+    set({-3,1276},isle::pi);
+    g.save.fronds=4;g.save.stock[Wood]=5;
+    require(!g.manageShelter()&&g.save.stock[Wood]==5,"building at sea");
     set(springs[0]);g.save.vitals.drinking=.1f;g.save.hasFlask=1;
     g.tap({.77,.62});require(g.save.vitals.drinking==1&&g.save.stock[Water]==4,"spring refill");
     set({-3,1276},isle::pi);

@@ -5,7 +5,7 @@ namespace isle {
 enum Form : int {
     Crown, Canopy, Banyan, Fir, Spruce, Coconut,
     Rock, Outcrop, Shale, Log, Thorn, Young, Fan, Rush, Weed, Tuft, Dry, Branch, LeafFall,
-    Nut, Berries, Kindling, Flint, Fungus, Flask, Ration, WovenBed, Ferry, FireRing, Shellfish,
+    Nut, Berries, Kindling, Flint, Fungus, Flask, Ration, WovenBed, Ferry, FireRing, Shellfish, PalmBundle,
     FormCount
 };
 inline constexpr int treeCount=6;
@@ -74,6 +74,7 @@ struct Island {
     std::array<Building,sites.size()> houses{};
     vector<Item> items;
     int itemCount=0;
+    int initialItems=0;
     vector<uint8_t> occlusion;
     static ivec2 tile(vec2 p){return clamp(ivec2((p+vec2(Relief::cx,Relief::cz))/float(cellSize)),ivec2(0),ivec2(cellsX-1,cellsZ-1));}
     Cell& cell(vec2 p){ivec2 c=tile(p);return cells[c.y*cellsX+c.x];}

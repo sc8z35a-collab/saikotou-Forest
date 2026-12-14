@@ -1,8 +1,9 @@
 #pragma once
 #include "actor.hpp"
 #include "render.hpp"
+#include "shelter.hpp"
 namespace isle {
-enum Slot {Water, Fruit, Meal, Clams, Wood, Rocks, Heat, Lantern, SlotCount};
+enum Slot {Water, Fruit, Meal, Clams, Wood, Rocks, Heat, Lantern, Thatch, Hut, SlotCount};
 enum Sound {StepSand,StepDirt,StepPlank,StepWater,Take,Drink,Chew,Match,Satchel,Landing,Exhale,Chime};
 struct Camp {
     vec3 place{0};
@@ -23,6 +24,8 @@ struct Expedition {
     // LIFO order within the two food pockets. Two bits per gathered food,
     // one bit per meal. The layout of version 3 up to this point is unchanged.
     uint32_t gathered=0,meals=0;
+    int fronds=0;
+    std::array<Shelter,6> huts{};
 };
 struct Finger{
     int id=-1;
@@ -37,7 +40,7 @@ struct Simulation {
     Expedition save;
     Actor actor;
     Model person,details;
-    Model fireProto;
+    Model fireProto,shelterProto;
     Frame frame;
     vector<float> gone;
     std::function<void(Sound)> sound=[](Sound){};
@@ -68,6 +71,8 @@ struct Simulation {
     void pick(const Item& resource);
     bool useFire(int i);
     bool buildFire();
+    bool manageShelter();
+    int currentShelter()const;
     int nearestFire(float maxDistance,bool lit=false)const;
     void replenish();
     void restAtBed();
@@ -85,14 +90,15 @@ struct Simulation {
     bool restore();
     vec3 player()const{return save.position;}
     bool ready()const{return intro>=duration&&respawn<=0&&rest<=0;}
-    bool beneathRoof()const{return world().inside(player()+up*.4f);}
+    bool beneathRoof()const{return world().inside(player()+up*.4f)||currentShelter()>=0;}
     void event(Sound s){sound(s);}
 };
 inline int stockLimit(int slot){
-    constexpr int limits[]={4,8,6,8,12,8};return slot>=0&&slot<6?limits[slot]:1;
+    constexpr int limits[]={4,8,6,8,12,8,1,1,6,1};return slot>=0&&slot<SlotCount?limits[slot]:1;
 }
 inline vec2 slotCenter(int slot,float aspect){
     float pitch=min(.182f,(aspect-.22f)/5.72f);
-    return {.5f+(float(slot%4)-1.5f)*pitch/aspect,.54f+(slot/4-.5f)*pitch};
+    int x=slot>=Thatch?4:slot%4,y=slot>=Thatch?slot-Thatch:slot/4;
+    return {.5f+(float(x)-2.f)*pitch/aspect,.54f+(y-.5f)*pitch};
 }
 } // namespace isle

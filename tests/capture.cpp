@@ -45,6 +45,19 @@ int main(int argc,char** argv) try {
             require(sim.buildFire(),"Fire test");sim.grabbing=0;
         }
         if(name=="rain"){place({10,1214},.18,-.061,0);sim.storm=.922;}
+        if(name=="shelter"||name=="hutrains"||name=="shelterkit"){
+            place(strand,0,-.09f,0);
+            sim.save.stock[Wood]=7;sim.save.fronds=4;
+            if(name=="shelterkit"){
+                sim.inventory=true;sim.bagOpen=1;
+            }else{
+                require(sim.manageShelter(),"shelter placement");sim.grabbing=0;
+                if(name=="hutrains"){
+                    place(strand+vec2(.21f,-3.56f),2.94f,-.19f,.16f);
+                    sim.storm=.85f;sim.save.lantern=1;
+                }else place(strand+vec2(2.77f,.48f),-.619f,-.05f,.0f);
+            }
+        }
         if(name=="bag"||name=="provisions"){
             sim.inventory=true;sim.bagOpen=1;
             int n=0;for(auto& a:sim.save.stock)a=++n;

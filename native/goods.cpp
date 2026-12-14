@@ -109,6 +109,21 @@ Model makeGoods(Form type){
         for(int i=0;i<8;i++)b.rod({rnd(-.22,-.44),rnd(0,.055),rnd(-.156,.166)},
             {rnd(.24,.49),rnd(0,.125),rnd(-.18,.19)},rnd(.019,.05),.024,i%3?Bark:Beam,vec3(.97),6,true);
         break;
+    case PalmBundle:
+        for(int i=0;i<4;i++){
+            vec3 a(-.74f,.025f*i,.057f*i-.094f);
+            vec3 d=ray(i*.19f-.28f,.0f,1.5f+.23f*sin(2.f*i));
+            vec3 v=cross(up,d)*.28f;
+            vec3 prev=a;
+            for(int j=1;j<=4;j++){
+                float t=j*.25f;
+                vec3 q=a+t*d+up*(.125f*sin(t*pi));
+                b.rod(prev,q,.023f-.015f*t,.017f-.012f*t,Bamboo,vec3(1.12f),5);
+                m.leaf.card(prev,q,v,up,8,i==1?vec3(1.37f,1.04f,.62f):vec3(.89f,.91f,.61f),.21f,{t-.25f,t},.12f);
+                prev=q;
+            }
+        }
+        break;
     case Flint:
         for(int i=0;i<5;i++)
             b.ellipsoid(ray(i*2.4f,.006f,rnd(.051,.173)),{rnd(.087,.147),.083,.096},i%2?Crag:Granite,vec3(1.11),6,4);

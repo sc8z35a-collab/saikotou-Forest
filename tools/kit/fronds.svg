@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 256 256" width="256" height="256">
+ <defs>
+  <linearGradient id="g" x2="0" y2="1">
+   <stop stop-color="#e1d78d"/><stop offset=".46" stop-color="#a6bb58"/><stop offset="1" stop-color="#53632e"/>
+  </linearGradient>
+  <g id="leaf">
+   <path d="M125 218Q63 112 151 12 Q169 105 125 218" fill="#344d27"/>
+   <path d="M124 187Q101 171 65 174 Q83 161 115 161 Q85 134 60 142 Q79 121 112 139 Q91 115 61 113 Q77 100 112 113 Q100 95 73 85 Q93 79 116 94 Q111 74 88 59 Q112 60 123 73 Q114 55 114 34L134 49L151 10L151 52L178 37L151 69L190 58L146 90Q169 74 198 82Q169 90 145 111 Q166 96 201 108 Q171 116 140 138 Q166 118 198 143 Q170 135 139 156 Q163 145 185 164 Q153 162 126 192Z" fill="url(#g)" stroke="#4d6033" stroke-width="2"/>
+   <path d="M150 19 Q103 112 131 233" fill="none" stroke="#b9a361" stroke-width="6"/>
+  </g>
+ </defs>
+ <use xlink:href="#leaf" transform="rotate(-31 128 198)"/><use xlink:href="#leaf" transform="rotate(28 128 198)"/><use xlink:href="#leaf"/>
+ <path d="M101 191L149 186M103 197L154 192 M110 181L138 205" fill="none" stroke="#674527" stroke-width="9"/>
+ <path d="M101 190L149 185M103 196L154 191M110 180L138 204" fill="none" stroke="#d1a263" stroke-width="3"/>
+</svg>
