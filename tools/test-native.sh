@@ -47,6 +47,10 @@ test)
     linktest capture
     "$build/capture" 960 480 "$out/frames" t2.6 t9 t16.7 t22 inside upstairs villa rain night bag
     ;;
+traverse)
+    linktest traverse
+    "$build/traverse"
+    ;;
 capture)
     linktest capture
     "$build/capture" "${WIDTH:-1440}" "${HEIGHT:-720}" "$out/frames" "$@"
@@ -61,5 +65,5 @@ record)
     ffmpeg -v warning -y -i "$out/film.mp4" -f f32le -ar 48000 -ac 2 -i "$out/sound.f32" \
         -c:v copy -c:a aac -b:a 160k -movflags +faststart -shortest "$out/arrival.mp4"
     ;;
-*) echo "Usage: tools/test-native.sh [test | capture SCENE... | record]" >&2; exit 2;;
+*) echo "Usage: tools/test-native.sh [test | traverse | capture SCENE... | record]" >&2; exit 2;;
 esac

@@ -77,6 +77,16 @@ int main(int argc,char** argv)try{
     walkTo({21,1226});walkTo({14,1212});walkTo({14,1204});walkTo({14,1196});
     require(g.inCover,"uninterrupted beach walk into cabin");
     logMessage("Walked from wash-up to cabin floor without relocating the actor");
+    g.save.solar=11.f;g.save.elapsed=118.1f;
+    g.climate(.32f);g.makeFrame();
+    require(g.storm>.85f&&g.save.vitals.soaked==0.f,"dry cabin in rain");
+    require(g.frame.shelterCount==1&&g.frame.shelterMask[0].center.y>g.player().y+2.f,
+            "rain mask missing over cabin");
+    set(strand);
+    g.save.solar=11.f;g.save.elapsed=118.1f;g.save.hasFlask=1;
+    g.climate(.32f);g.makeFrame();
+    require(g.storm>.85f&&g.save.vitals.soaked>0.f&&g.save.stock[Water]==1,
+            "rain outside freshens water but soaks clothes");
     set({223,884.23},-1.48f,4.46f);
     require(g.frame.actor&&length(g.frame.view.eye-g.player())>1.64f,"gallery shoulder clearance");
     set({223,883},-1.48f,4.46f);
@@ -198,6 +208,8 @@ int main(int argc,char** argv)try{
     motion({0,-.61f},2.16f);
     logMessage("Shelter floor %.2f, position %.2f %.2f %.2f",shelter.center.y,g.player().x,g.player().y,g.player().z);
     require(g.inCover&&g.currentShelter()==0,"walk into shelter");
+    g.storm=1.f;g.makeFrame();
+    require(g.frame.shelterCount==1&&g.frame.shelterMask[0].center.w>.1f,"lean-to rain cover");
     require(g.store(),"save shelter");
     Simulation reload;reload.init(island,disk,true);
     require(reload.inCover&&reload.currentShelter()==0&&reload.save.fronds==1,"restore shelter");
@@ -218,8 +230,13 @@ int main(int argc,char** argv)try{
     g.save.position.y=-1.3f;frames(.36f);
     require(g.inWater,"sea swim");
     g.useSlot(Lantern);require(!g.save.lantern,"doused lantern");
+    g.moveAxis=vec2(0,-.75f);frames(1.4f);g.moveAxis=vec2(0);
+    float ripple=0;
+    for(auto wave:g.frame.ripples)ripple=max(ripple,wave.w);
+    require(ripple>.51f,"no wake from swimming");
     float stamina=g.save.vitals.stamina;frames(3);
     require(stamina>g.save.vitals.stamina,"swim exhaustion");
+    for(auto wave:g.frame.ripples)require(wave.w==0,"wake did not subside");
     set({7.6f,1192.5f},0,1.38f);
     float h=g.save.solar;
     g.restAtBed();frames(3.f);

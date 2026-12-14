@@ -46,6 +46,7 @@ Linux の C++17 コンパイラ、GLM、EGL、OpenGL ES、Mesa、zlib、libwebp 
 ```bash
 export GLM_ROOT="$PWD/.build/android/glm-1.0.1"
 tools/test-native.sh
+tools/test-native.sh traverse
 tools/test-native.sh capture islander grove fronds t22 cabin inside villa upstairs rain window night
 WIDTH=1920 HEIGHT=960 FPS=30 tools/test-native.sh record
 ```
@@ -53,6 +54,8 @@ WIDTH=1920 HEIGHT=960 FPS=30 tools/test-native.sh record
 既定の保存先は `.build/native/` です。静止画は `frames/` に、導入部の映像は波音を含む `arrival.mp4` に出力されます。テストは実際のセーブと分けた一時ディレクトリを使います。メモリ検査には `SANITIZE=1` を指定できます。
 
 テスト範囲には海岸線の外接寸法、初回の演出と操作開始、横長の画面比率 4 種、二本指操作、拾得、調理、天候、泳ぎ、建築、休息、セーブの復元と破損検出を含みます。浜から最初の家まではプレイヤーを歩かせて入口の通過を確認します。他の家でも各入口を通り、木造家屋の横の部屋や邸宅の上階へ移動します。
+
+`traverse` は、砂浜から全 6 棟の室内と 9 か所の湧き水までの 15 経路を調べます。各経路の始点から実際の移動と衝突判定を使い、途中で座標を書き換えずに目的地まで歩きます。歩行可能性を切り分けるため、空腹や天候の時間経過は進めません。経路の計算はテスト時だけ行い、ゲーム中に道順は表示しません。
 
 ## データと描画
 
