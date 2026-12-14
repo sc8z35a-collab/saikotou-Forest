@@ -49,9 +49,13 @@ test)
     linktest capture
     "$build/capture" 960 480 "$out/frames" t2.6 t9 t16.7 t22 inside upstairs villa rain night bag
     ;;
-traverse)
-    linktest traverse
-    "$build/traverse"
+traverse|day)
+    linktest "$mode"
+    "$build/$mode"
+    ;;
+display)
+    linktest display
+    MESA_GLES_VERSION_OVERRIDE="${MESA_GLES_VERSION_OVERRIDE:-3.0}" "$build/display"
     ;;
 capture)
     linktest capture
@@ -69,5 +73,5 @@ record)
     ffmpeg -v warning -y -i "$out/film.mp4" -f f32le -ar 48000 -ac 2 -i "$out/sound.f32" \
         -c:v copy -c:a aac -b:a 160k -movflags +faststart -shortest "$out/$video.mp4"
     ;;
-*) echo "Usage: tools/test-native.sh [test | traverse | capture SCENE... | record [walk]]" >&2; exit 2;;
+*) echo "Usage: tools/test-native.sh [test | traverse | day | display | capture SCENE... | record [walk]]" >&2; exit 2;;
 esac

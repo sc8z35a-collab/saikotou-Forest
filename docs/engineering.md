@@ -50,6 +50,8 @@ Linux の C++17 コンパイラ、GLM、EGL、OpenGL ES、Mesa、zlib、libwebp 
 ```bash
 export GLM_ROOT="$PWD/.build/android/glm-1.0.1"
 tools/test-native.sh
+tools/test-native.sh day
+tools/test-native.sh display
 tools/test-native.sh traverse
 tools/test-native.sh capture islander grove fronds t22 cabin inside villa upstairs rain window night
 WIDTH=1920 HEIGHT=960 FPS=30 tools/test-native.sh record
@@ -61,6 +63,10 @@ WIDTH=1536 HEIGHT=768 FPS=30 tools/test-native.sh record walk
 歩行映像にはゲーム本体のタッチ入力処理を使い、テスト用プログラムで左右のドラッグを再現しています。位置、姿勢、カメラの値はゲーム本体が更新します。同じ入力を毎秒 24 回、30 回、60 回の間隔で再現し、室内の同じ地点から 30 cm 以内に収まることを検査します。
 
 テスト範囲には海岸線の外接寸法、初回の演出と操作開始、横長の画面比率 4 種、二本指操作、拾得、調理、天候、泳ぎ、建築、休息、セーブの復元と破損検出を含みます。浜から最初の家まではプレイヤーを歩かせて入口の通過を確認します。他の家でも各入口を通り、木造家屋の横の部屋や邸宅の上階へ移動します。
+
+`day` は漂着から翌朝までのゲーム内 24 時間を進めます。画面上の物をタップして水と食料を確保し、雨と夜を越え、ベッドで休みます。所持品や体調をテストから直接変更せず、ゲームのタッチ入力と時間経過だけで生存を確認します。描画を省いて時計を進めるので、実機での連続稼働時間を測るテストには使えません。
+
+`display` は Mesa の OpenGL ES 3.0 で、3 種類の初期描画品質と 6 種類の画面サイズを組み合わせて検査します。960 × 480 から 2,520 × 1,080 までの画面で、描画解像度の切り替え、画面全体への出力、各区画の明暗差、EGL コンテキスト再作成後の位置を確認します。
 
 `traverse` は、砂浜から全 6 棟の室内と 9 か所の湧き水までの 15 経路を調べます。各経路の始点から実際の移動と衝突判定を使い、途中で座標を書き換えずに目的地まで歩きます。歩行可能性を切り分けるため、空腹や天候の時間経過は進めません。経路の計算はテスト時だけ行い、ゲーム中に道順は表示しません。
 
