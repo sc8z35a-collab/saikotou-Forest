@@ -17,6 +17,11 @@ int main(int argc,char** argv)try{
     }
     logMessage("Land envelope %d x %d m, above-water samples %d",hi.x-lo.x,hi.y-lo.y,area);
     require(hi-lo==ivec2(1000,2800),"island size");
+    require(island.blocked(wreck,.1f,1.69f,.25f),"solid wreck");
+    for(int i=0;i<3;++i)
+        require(island.blocked(wreck+crateOffset(i),.34f,1.7f,.25f),"solid cargo");
+    require(!island.blocked(strand,relief.at(strand),1.7f,.24f),"free starting sand");
+    require(island.camera(lift(wreck,1.f)+vec3(-2,0,4),lift(wreck,1.f)).z>wreck.y+.46f,"wreck camera");
     Simulation g;g.init(island,disk,false);
     auto frames=[&](float seconds){
         int n=std::max(1,int(ceil(seconds*60)));for(int i=0;i<n;i++)g.advance(seconds/n);
@@ -102,6 +107,11 @@ int main(int argc,char** argv)try{
     require(g.buildFire()&&g.nearestFire(3,true)>=0,"campfire");
     g.save.stock[Clams]=1;g.useSlot(Clams);
     require(g.save.stock[Clams]==0&&g.save.stock[Meal]==1,"campfire cooking");
+    g.save.stock[Clams]=1;g.save.stock[Meal]=stockLimit(Meal);
+    int wood=g.save.stock[Wood];
+    g.useSlot(Clams);
+    require(g.save.stock[Clams]==1&&g.save.stock[Wood]==wood,"full pack must not waste ingredients");
+    g.save.stock[Meal]=1;
     g.useSlot(Lantern);require(g.save.lantern==1,"lamp switch");
     float fuel=g.save.camps.front().fuel;
     require(fuel>0&&g.store(),"autosave");
@@ -114,6 +124,7 @@ int main(int argc,char** argv)try{
     set({-3,1276},isle::pi);
     g.save.position.y=-1.3f;frames(.36f);
     require(g.inWater,"sea swim");
+    g.useSlot(Lantern);require(!g.save.lantern,"doused lantern");
     float stamina=g.save.vitals.stamina;frames(3);
     require(stamina>g.save.vitals.stamina,"swim exhaustion");
     set({7.6f,1192.5f},0,1.38f);

@@ -155,7 +155,7 @@ void Renderer::collect(const Frame& f,bool depth){
     Frustum fr(depth?shadowVP:f.view.vp);
     vec3 eye=f.view.eye;
     float q=quality==2?1.f:quality==1?.82f:.61f;
-    float farTree=f.aerial?2350.f:720.f*q;
+    float farTree=f.aerial?4450.f:720.f*q;
     auto push=[&](const Prop& o){
         vec3 p=o.pos();
         float rr=dot(p-eye,p-eye);
@@ -232,7 +232,7 @@ void Renderer::render(const Frame& f){
     stats={};serial++;
     light.set(f.hour,f.storm);
     const View& v=f.view;
-    if(f.aerial)light.density*=.188f;
+    if(f.aerial)light.density*=.081f;
     if(f.actor)hero.load(*f.actor,true);
     if(f.effects)effects.load(*f.effects,true);
     float extent=f.aerial?145.f:quality==0?22.f:33.f;
@@ -269,7 +269,7 @@ void Renderer::render(const Frame& f){
     glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
     send(sea,f);
     vec2 p=plane(v.eye);
-    float a=f.aerial?max(1.f,v.eye.y*.012f):1.f;
+    float a=f.aerial?10.f:1.f;
     ocean.draw(stats,Instance(lift(floor(p*.5f)*2.f),0,vec3(a),0.f));
     for(size_t i=0;i<springs.size();i++){
         vec3 pos=lift(springs[i],world().land.levels[i]);
@@ -279,6 +279,7 @@ void Renderer::render(const Frame& f){
     finish.use();scene.color.bind(10);scene.depth.bind(11);
     finish.set("uScene",10);finish.set("uSceneDepth",11);finish.set("uNoise",7);finish.set("uNow",f.time);
     finish.set("uPixel",vec2(1.f/scene.w,1.f/scene.h));
+    finish.set("uDepth",vec2(v.nearZ,1.f-v.nearZ/v.farZ));
     finish.set("uQuality",quality);finish.set("uStorm",f.inside?0.f:f.storm);
     finish.set("uStatus",vec4(f.fade,f.wet,f.cold,f.distress));
     finish.set("uLetter",.069f*f.cinema);

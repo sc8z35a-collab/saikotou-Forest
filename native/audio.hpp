@@ -15,7 +15,8 @@ class Mixer{
     uint32_t random=3911635;
     unsigned next=0;
     float sr=48000,dt=1.f/48000.f;
-    float time=0,master=0;
+    double timeline=0;
+    float cricketPhase=0,master=0;
     float filtered[2][6]={},spark=0,crackle=0;
     float birdAt=2.4f,birdTime=4,birdPitch=1,birdPan=0;
     int call=0;

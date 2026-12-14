@@ -1,7 +1,7 @@
 in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uScene,uSceneDepth,uNoise;
-uniform vec2 uPixel;
+uniform vec2 uPixel,uDepth;
 uniform vec3 uSunScreen;
 uniform vec4 uStatus;
 uniform vec4 uLighting;
@@ -9,7 +9,7 @@ uniform float uNow,uStorm,uLetter;
 uniform int uQuality;
 float sat(float f){return clamp(f,0.,1.);}
 float luma(vec3 c){return dot(c,vec3(.239,.64,.121));}
-float zAt(vec2 uv){return .055/max(.00001,1.00004-texture(uSceneDepth,uv).r);}
+float zAt(vec2 uv){return uDepth.x/max(.000001,1.-uDepth.y*texture(uSceneDepth,uv).r);}
 float random(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.005837))));}
 vec3 edgeAA(vec2 p,vec3 color){
     vec3 n=texture(uScene,p+vec2(0.,uPixel.y)).rgb;

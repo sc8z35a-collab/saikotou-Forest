@@ -5,6 +5,12 @@ namespace {
 mat3 roll(float a){return mat3(rotate(mat4(1),a,vec3(0,0,1)));}
 mat3 pitch(float a){return mat3(rotate(mat4(1),a,vec3(1,0,0)));}
 mat3 turn(float a){return mat3(rotate(mat4(1),-a,up));}
+// Cylindrical sleeve meshes extend down the local Y axis.
+mat3 along(mat3 base,vec3 down,float weight){
+    vec3 y=safe(mix(base[1],-safe(down),weight));
+    vec3 z=safe(cross(base[0],y),base[2]);
+    return mat3(cross(y,z),y,z);
+}
 struct Ring {float y,w,d,z=0,x=0;};
 const vec3 leather(.66,.62,.57),belt(.78,.81,.75),copper(1.19,.95,.60),stitch(.85,.76,.57);
 const vec3 jacket(1.04,.99,.87),trousers(.76,.74,.66),skin(.66,.43,.32),hair(.225,.144,.106);
@@ -256,19 +262,27 @@ vec3 Actor::draw(const Pose& pose,Model& out)const{
     mat3 facing=turn(pose.yaw);
     float breathe=sin(t*2.31f)*(.01f+pose.sick*.029f);
     float height=.919f-(.032f+.031f*run)*motion+motion*.024f*cos(a*2-.73f)-reach*.325f+swim*.177f;
-    height=mix(height,.213f,down);
-    vec3 hip=pose.feet+facing*vec3(sin(a)*.023f*motion,height,-.138f*down);
-    mat3 rest=pitch(-1.26f*down-.92f*swim)*roll(.34f*down);
+    // Push off the sand, gather the knees, bring the right foot forward,
+    // transfer weight to it, then straighten the legs and raise the head.
+    float rise=1.f-down;
+    float kneel=ramp(.04f,.44f,rise),stand=ramp(.55f,1.f,rise);
+    height=mix(.208f+.288f*kneel,height,stand);
+    vec3 hip=pose.feet+facing*vec3(sin(a)*.023f*motion+.041f*sin(rise*tau),height,
+                                  -.132f*down+.219f*kneel*(1.f-stand));
+    float couch=mix(1.37f,.91f,kneel)*(1.f-.40f*ramp(.36f,.56f,rise))*(1.f-stand);
+    mat3 rest=pitch(-couch-.92f*swim)*roll(.19f*(1.f-kneel));
     mat3 hips=facing*rest*turn(.112f*cos(a)*motion);
     float lean=-.041f-.076f*motion-.16f*run-.59f*reach-.074f*pose.sick+breathe;
     mat3 body=facing*rest*turn(-.139f*cos(a)*motion+.48f*pose.torsoTurn)*pitch(lean)*roll(.031f*sin(a)*motion+.067f*reach);
     b.append(pelvis,hip,hips);
     b.append(torso,hip,body);
     vec3 pivot=hip+body*vec3(0,.671f,-.028);
-    mat3 skull=body*turn(.04f*sin(t*.76f)+pose.headTurn)*pitch(pose.headTilt-lean*.69f+.27f*sip+.53f*swim-.09f*reach+.28f*down+.027f*sin(t*1.82f));
+    mat3 skull=body*turn(.04f*sin(t*.76f)+pose.headTurn-.57f*(1.f-kneel))*pitch(pose.headTilt-lean*.69f+.27f*sip+.53f*swim-.09f*reach+.29f*down+.027f*sin(t*1.82f));
     b.append(head,pivot,skull);
     vec3 nape=pivot+skull*vec3(.005f,-.063f,.131f);
-    b.append(tail,nape,body*roll(.685f+.21f*sin(a+.47f)*motion+.06f*sin(t*2.11f))*pitch(-.87f+.122f*motion*sin(a)));
+    float loose=ramp(.23f,1.33f,couch+.92f*swim);
+    b.append(tail,nape,body*roll(.685f+.21f*sin(a+.47f)*motion+.06f*sin(t*2.11f)+loose*.69f)*
+                       pitch(-.87f+loose*1.21f+.122f*motion*sin(a)));
     vec3 lampPoint(0);
     for(int i=0;i<2;i++){
         float s=i?1.f:-1.f;
@@ -286,13 +300,23 @@ vec3 Actor::draw(const Pose& pose,Model& out)const{
         shinAngle=mix(shinAngle,-.47f+.39f*s,air);
         thighAngle=mix(thighAngle,-1.06f+.23f*sin(t*5.14f)*s,swim);
         shinAngle=mix(shinAngle,.65f+.32f*sin(t*5.14f-.52f)*s,swim);
-        thighAngle=mix(thighAngle,-1.32f+.06f*s,down);
-        shinAngle=mix(shinAngle,-1.63f+.22f*s,down);
+        float footLift=ramp(i?.29f:.58f,i?.56f:.93f,rise);
+        if(down>0.f){
+            float legZ=mix(.846f-.036f*i,.458f,kneel);
+            legZ=mix(legZ,i?-.295f:.057f,footLift);
+            legZ=mix(legZ,z,ramp(.77f,1.f,rise));
+            float ankleHeight=.114f+.073f*(1.f-footLift)+.159f*sin(pi*footLift);
+            float legY=height-ankleHeight;
+            float open=acos(clamp(length(vec2(legZ,legY))/.863f,.081f,1.f));
+            float pivot=atan(-legZ,legY);
+            thighAngle=pivot+open;
+            shinAngle=pivot-open;
+        }
         mat3 legAxis=facing*roll(.014f*s+.076f*s*down);
         mat3 thigh=legAxis*pitch(thighAngle),shin=legAxis*pitch(shinAngle);
         vec3 knee=socket-thigh*up*.431f,ankle=knee-shin*up*.432f;
         b.append(l.thigh,socket,thigh);b.append(l.shin,knee,shin);
-        b.append(l.foot,ankle,legAxis*pitch(-.18f*step*motion-.21f*air-1.18f*down-.98f*swim)*turn(.082f*s));
+        b.append(l.foot,ankle,legAxis*pitch(-.18f*step*motion-.21f*air-1.08f*(1.f-footLift)-.98f*swim)*turn(.082f*s));
         vec3 shoulder=hip+body*vec3(s*.201f,.401f,0);
         float arm=-.14f-(.46f+.25f*run)*swing*motion-.24f*run+.26f*air;
         float bend=.34f+.59f*run+.19f*motion;
@@ -305,14 +329,25 @@ vec3 Actor::draw(const Pose& pose,Model& out)const{
         arm=mix(arm,.68f+1.52f*cos(t*3.72f)*s,swim);
         bend=mix(bend,.89f+.409f*sin(t*3.72f)*s,swim);
         abduction=mix(abduction,.91f,swim);
-        arm=mix(arm,1.71f+.18f*s,down);
-        bend=mix(bend,1.71f+.23f*s,down);
+        arm+=couch*.78f;
+        bend+=couch*.29f;
         mat3 upper=body*roll(s*abduction)*pitch(arm);
-        vec3 elbow=shoulder-upper*up*.289f;
         mat3 lower=upper*turn(-s*(.12f+.43f*sip))*pitch(bend);
+        float brace=1.f-ramp(.28f+.044f*s,.54f+.05f*s,rise);
+        if(brace>.001f){
+            vec3 dest=pose.feet+facing*vec3(s*.276f,.062f,-.647f+.079f*s+.21f*kneel);
+            vec3 dir=safe(dest-shoulder);
+            float d=clamp(length(dest-shoulder),.11f,.542f);
+            float a=(square(.289f)-square(.254f)+square(d))/(2.f*d);
+            vec3 pole=facing*vec3(s*1.34f,.02f,1.f);
+            vec3 joint=dir*a+safe(pole-dot(pole,dir)*dir)*sqrt(max(0.f,square(.289f)-square(a)));
+            upper=along(upper,joint,brace);
+            lower=along(lower,dir*d-joint,brace);
+        }
+        vec3 elbow=shoulder-upper*up*.289f;
         vec3 wrist=elbow-lower*up*.254f;
         b.append(l.upper,shoulder,upper);b.append(l.lower,elbow,lower);
-        b.append(l.hand,wrist,lower*pitch(.044f));
+        b.append(l.hand,wrist,along(lower*pitch(.044f),facing*vec3(.13f*s,-.14f,-1.f),brace));
         if(i&&pose.lantern){
             lampPoint=wrist+facing*vec3(.017,-.138,-.104);
             b.append(light,lampPoint,facing*roll(.12f*motion*sin(a)));

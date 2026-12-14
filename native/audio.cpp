@@ -42,8 +42,11 @@ void Mixer::mix(float* samples,int count){
     low(env.fire,target.fire,k);low(env.breath,target.breath,k);low(env.distress,target.distress,k);
     low(env.night,target.night,k);low(env.local,target.local,k);
     for(int i=0;i<count;i++){
-        master=min(1.f,master+dt*.77f);time+=dt;
-        if(time>256.f)time-=256.f;
+        master=min(1.f,master+dt*.77f);timeline+=dt;
+        if(timeline>4096.)timeline-=4096.;
+        float time=float(timeline);
+        cricketPhase+=25134.f*dt;
+        if(cricketPhase>=tau)cricketPhase-=tau;
         float left=0,right=0;
         float swell=.54f+.246f*sin(time*1.09f+.78f*sin(time*.27f))+.106f*sin(time*2.13f)+.114f*sin(time*.41f);
         float breathMod=.5f+.5f*sin(time*3.47f+.54f*sin(time*.82f));
@@ -97,7 +100,7 @@ void Mixer::mix(float* samples,int count){
             chirp*=(1.f-env.night)*(1.f-env.rain);
             left+=chirp*(1-birdPan);right+=chirp*(1+birdPan);
         }
-        float cricket=env.night*env.woods*.010f*max(0.f,sin(13.f*time))*max(0.f,sin(76.f*time))*sin(25134.f*time);
+        float cricket=env.night*env.woods*.010f*max(0.f,sin(13.f*time))*max(0.f,sin(76.f*time))*sin(cricketPhase);
         left+=cricket;right+=cricket*.67f;
         for(auto& v:voices){
             if(v.age>=.971f)continue;

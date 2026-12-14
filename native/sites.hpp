@@ -14,4 +14,7 @@ inline constexpr std::array<vec2,9> springs {{
 }};
 inline constexpr vec2 strand(25.0f,1249.5f);
 inline constexpr vec2 wreck(33.4f,1255.5f);
+inline constexpr float wreckYaw=.41f;
+inline constexpr vec2 crateOffset(int i){return {-3.88f-i*.76f,-.32f+i*.51f};}
+inline constexpr float crateYaw(int i){return .31f-.53f*i;}
 } // namespace isle

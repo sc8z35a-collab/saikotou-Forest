@@ -26,7 +26,7 @@ Model makeShip(){
     };
     for(float side:{-1.f,1.f}){
         for(int j=0;j<9;j++)for(int k=0;k<17;k++){
-            if((k==0&&j>4)||(k==1&&j>6)||(side==-1&&k>=2&&k<=4&&j>3&&j<8&&j+k<11))continue;
+            if((k==0&&j>4)||(k==1&&j>6)||(side==-1&&k>=1&&k<=4&&j>3&&j+k<11))continue;
             vec3 a=point(k/17.f,j/9.f,side),b=point((k+1)/17.f,j/9.f,side);
             vec3 c=point((k+1)/17.f,(j+1)/9.f,side),d=point(k/17.f,(j+1)/9.f,side);
             if(k<5&&j>=4){
@@ -75,15 +75,15 @@ Model makeShip(){
                   i<2||j==9?RedPaint:Pale,vec3(.95,.92,.87),{.08,.11},{u,t},safe(vec3(-.33,1,.6)));
     }
     loop(hull,{1.22,1.03,-1.336},{.39,0,0},{0,.39,-.05},.106,RedPaint,{1.53,.62,.34},28,true);
-    mat3 transform=mat3(rotate(rotate(rotate(mat4(1),-.41f,up),.275f,vec3(1,0,0)),-.089f,vec3(0,0,1)));
+    mat3 transform=mat3(rotate(rotate(rotate(mat4(1),-wreckYaw,up),.275f,vec3(1,0,0)),-.089f,vec3(0,0,1)));
     out.solid.append(hull,lift(wreck,.14f),transform);
     for(int i=0;i<12;i++){
         vec3 p=lift(wreck,.23f)+vec3(rnd(-5.6f,2.7f),rnd(-.09,.041),rnd(-1.94,1.9));
         out.solid.box(p,{rnd(.4f,2.34f),.094f,rnd(.081,.26)},i%2?OldPaint:Pier,vec3(.83f),1.32f,rnd(-1.5,1.4));
     }
     for(int i=0;i<3;i++){
-        vec3 p=lift(wreck,.55f)+vec3(-3.88f-i*.76f,0,-.32f+i*.51f);
-        float a=.31f-.53f*i;
+        vec3 p=lift(wreck+crateOffset(i),.55f);
+        float a=crateYaw(i);
         out.solid.box(p,{.96f,.71f,.73f},Floor,vec3(.77),1.26f,a);
         for(float s:{-1.f,1.f})out.solid.box(p+lateral(a)*.34f*s,{.093,.743,.762},i==2?Metal:OldWood,vec3(.83),1.2f,a);
     }

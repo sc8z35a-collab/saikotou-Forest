@@ -30,6 +30,12 @@ void main(){
         trans=.38;
         ao=.85;
         base*=vec3(.89,.875,.964);
+        if(uAerial>.5){
+            float cloud=cloudLayer(p);
+            float sunlit=smoothstep(.02,.78,1.-d.y*1.82-d.x*.55);
+            base*=mix(vec3(.42,.54,.65),vec3(1.01,1.02,.91),sunlit);
+            base*=mix(.74,1.09,smoothstep(.28,.61,cloud));
+        }
     }else{
         float back=pow(max(0.,dot(normalize(p-uEye),uSun)),4.);
         base+=vec3(.068,.093,.024)*back*uDay;

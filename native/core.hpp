@@ -115,6 +115,9 @@ struct View {
     mat4 vp{1},invVP{1},v{1};
     void set(vec3 from,vec3 to,float deg,float a,float tilt=0,float farClip=1480.f){
         eye=from;aim=to;fov=deg;aspect=a;roll=tilt;farZ=farClip;
+        // At altitude the closest geometry is hundreds of metres away.
+        // Keep distant crowns and water in distinct 24-bit depth intervals.
+        nearZ=from.y>340.f?6.f:.055f;
         front=safe(aim-eye);
         right=safe(cross(front,up),vec3(1,0,0));
         top=cross(right,front);

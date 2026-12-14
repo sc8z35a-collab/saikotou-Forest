@@ -41,6 +41,21 @@ float Island::ground(vec2 p,float before,float step)const{
 }
 bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam)const{
     if(cam&&land.at(p)>bottom-r)return true;
+    vec2 dw=p-wreck;
+    if(dot(dw,dw)<square(7.f+r)&&bottom+h>.02f){
+        // The stranded hull lists to starboard. Taper collision toward its bow
+        // and keep the cargo separate so the sand behind it is walkable.
+        vec2 q=rotate2(dw,-wreckYaw);
+        float u=sat((q.x+3.72f)/7.58f);
+        float breadth=(.38f+.92f*pow(max(.001f,sin(pi*u)),.59f))*(1.f-.64f*ramp(.86f,1.f,u));
+        if(q.x>-3.73f-r&&q.x<3.95f+r&&abs(q.y-.23f)<breadth+r&&
+           bottom<1.34f+.5f*square(2.f*u-1)-.24f*q.y-.09f*q.x)return true;
+        if(bottom<2.84f&&square(q.x+.2f)+square(q.y-.66f)<square(.19f+r))return true;
+        if(bottom<.92f)for(int i=0;i<3;i++){
+            vec2 c=abs(rotate2(dw-crateOffset(i),-crateYaw(i)));
+            if(c.x<.48f+r&&c.y<.38f+r)return true;
+        }
+    }
     for(const auto& house:houses){
         if(!house.near(p))continue;
         for(auto& w:house.walls)if((!cam||w.camera)&&w.intersects(p,bottom,h,r))return true;
@@ -92,7 +107,10 @@ void Island::grow(){
         float spacing=k==0?4.95f:k==1?4.1f:3.5f;
         for(float z=-1430;z<1430;z+=spacing)for(float x=-531;x<532;x+=spacing){
             Random rnd(uint32_t((z+1500)*8)*1140071481U+uint32_t((x+600)*8)*31U+k*32661U);
-            vec2 p=vec2(x,z)+vec2(rnd(.12,.88),rnd(.12,.88))*spacing;
+            // Sequence every random draw that affects saved object identity.
+            // Function argument evaluation order differs between GCC and Clang.
+            float dz=rnd(.12,.88),dx=rnd(.12,.88);
+            vec2 p=vec2(x,z)+vec2(dx,dz)*spacing;
             float y=land.at(p);if(y<-6.5f||!open(p))continue;
             vec4 m=land.soil(p);
             float slope=land.normal(p).y;
@@ -105,10 +123,12 @@ void Island::grow(){
                 else if(y<14&&rnd()<.43)type=Coconut;
                 if(m.y>.12f)scale*=.75f;
                 float radius=type==Banyan?.54f:type==Coconut?.24f:.36f;
-                plant(type,lift(p,y-.18f),rnd(0,tau),vec3(scale),rnd(.73,1.14),radius*scale);
+                float shade=rnd(.73,1.14);
+                plant(type,lift(p,y-.18f),rnd(0,tau),vec3(scale),shade,radius*scale);
                 totals[type]++;
                 if(type==Coconut&&rnd()<.41f){
-                    vec2 q=p+plane(lateral(rnd(0,tau)))*rnd(1,3.2);
+                    float dist=rnd(1,3.2);
+                    vec2 q=p+plane(lateral(rnd(0,tau)))*dist;
                     if(land.at(q)>0&&open(q))item(Nut,land.point(q,.13f),rnd(0,tau));
                 }
             }else if(k==1){
@@ -119,23 +139,28 @@ void Island::grow(){
                 float scale=rnd(.34f,1.4f)*(1.f+2.1f*coastal+1.36f*rugged);
                 if(y<.25f&&y>-1.5f&&m.x>.74f)scale*=.62f;
                 if(y<-3.3f)scale*=1.6f;
-                vec3 size(scale,rnd(.45f,1.14f)*scale,rnd(.7f,1.38f)*scale);
+                float depth=rnd(.7f,1.38f)*scale;
+                vec3 size(scale,rnd(.45f,1.14f)*scale,depth);
                 Form t=Form(Rock+rnd.index(3));
-                plant(t,lift(p,y-.24f*size.y),rnd(0,tau),size,rnd(.72,1.13),max(size.x,size.z));
+                float shade=rnd(.72,1.13);
+                plant(t,lift(p,y-.24f*size.y),rnd(0,tau),size,shade,max(size.x,size.z));
                 totals[t]++;
             }else{
                 if(y<.33f||slope<.73f)continue;
                 if(rnd()<m.z*.61f){
                     Form type=rnd()<.11f?Young:(rnd()<.48f?Thorn:Fan);
                     float s=rnd(.55,1.41);
-                    plant(type,lift(p,y-.05f),rnd(0,tau),vec3(s),rnd(.72,1.16));totals[type]++;
+                    float shade=rnd(.72,1.16);
+                    plant(type,lift(p,y-.05f),rnd(0,tau),vec3(s),shade);totals[type]++;
                     if(type==Thorn&&rnd()<.079f)item(Berries,lift(p,y+.72f*s),rnd(0,tau),1.12f);
                 }else if(rnd()<.022f&&m.y<.36f&&y<2.5f){
                     float scale=rnd(.63f,1.08f);
-                    plant(Log,lift(p,y+.11f),rnd(0,tau),vec3(scale),rnd(.79,1.13),2.55f*scale);
+                    float shade=rnd(.79,1.13);
+                    plant(Log,lift(p,y+.11f),rnd(0,tau),vec3(scale),shade,2.55f*scale);
                 }else if(rnd()<.035f&&m.y<.84f&&land.spring(p)<0){
                     Form type=y<1.2f&&rnd()>.4f?Shellfish:rnd()<.42f?Kindling:rnd()<.56f?Flint:Fungus;
-                    item(type,lift(p,y+.038f),rnd(0,tau),rnd(.89,1.28));
+                    float scale=rnd(.89,1.28);
+                    item(type,lift(p,y+.038f),rnd(0,tau),scale);
                 }
             }
         }
@@ -153,7 +178,8 @@ void Island::detail(PlantPatch& patch,int x,int z)const{
     patch.x=x;patch.z=z;patch.props.clear();
     Random rnd(uint32_t(x)*16987U+uint32_t(z)*45893U);
     for(int i=0;i<182;i++){
-        vec2 p=vec2(x,z)*12.f+vec2(rnd(0,12),rnd(0,12));
+        float dz=rnd(0,12),dx=rnd(0,12);
+        vec2 p=vec2(x,z)*12.f+vec2(dx,dz);
         float y=land.at(p);if(y<-.45f||land.depth(p)>.012f)continue;
         vec4 m=land.soil(p);
         float amount=m.z;

@@ -183,9 +183,12 @@ void Simulation::useSlot(int k){
         v.health=min(1.f,v.health+.063f);
         event(Chew);drinking=1;
     }
-    if(k==Clams)success=useFire(nearestFire(3.25f,true));
+    if(k==Clams)success=save.stock[Meal]<stockLimit(Meal)&&useFire(nearestFire(3.25f,true));
     if(k==Wood||k==Rocks||k==Heat)success=buildFire();
-    if(k==Lantern){save.lantern=!save.lantern;event(Chime);}
+    if(k==Lantern){
+        success=!inWater;
+        if(success){save.lantern=!save.lantern;event(Chime);}
+    }
     if(success){inventory=false;clearTouches();}
 }
 void Simulation::useWorld(vec2 p){
@@ -374,9 +377,9 @@ View Simulation::prologue()const{
     float bar=clamp(1.89f/aspect,.89f,1.34f);
     if(t<5.72f){
         float k=t/5.72f;
-        vec3 eye=mix(vec3(-490,608,2436),vec3(-264,492,2112),k);
-        vec3 aim=mix(vec3(13,7,306),vec3(18,9,491),k);
-        v.set(eye,aim,43.5f*bar,aspect,-.013f+.019f*k,4300);
+        vec3 eye=mix(vec3(-738,453,2364),vec3(-505,354,2060),k);
+        vec3 aim=mix(vec3(131,73,434),vec3(184,58,589),k);
+        v.set(eye,aim,40.3f*bar,aspect,-.009f+.014f*k,32000);
     }else if(t<11.2f){
         float k=sat((t-5.72f)/5.48f);
         vec3 eye=mix(vec3(41.88,1.45,1263.6),vec3(31.69,1.63,1261),k);
@@ -392,8 +395,7 @@ View Simulation::prologue()const{
         float u=ease(k);
         float lift=ramp(15.4f,20.35f,t);
         float azimuth=mix(2.513f,-.38f,u);
-        vec3 eye=p+ray(azimuth,.91f+lift*.94f,2.57f+.38f*sin(pi*u));
-        eye=p+vec3(-sin(azimuth),0,cos(azimuth))*(2.48f+.47f*sin(pi*u))+up*(.86f+.99f*lift);
+        vec3 eye=p+vec3(-sin(azimuth),0,cos(azimuth))*(2.48f+.47f*sin(pi*u))+up*(.86f+.99f*lift);
         vec3 aim=p+up*(.39f+.98f*lift);
         View game=follow();
         float align=ramp(.56f,1.f,k);

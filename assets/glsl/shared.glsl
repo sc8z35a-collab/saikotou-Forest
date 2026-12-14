@@ -55,6 +55,12 @@ vec3 atmosphere(vec3 p,vec3 col){
     float f=1.-exp(-density*max(0.,dist-3.));
     float sun=pow(max(0.,dot(d/max(.001,dist),uSun)),5.);
     vec3 fog=uFog+vec3(.134,.091,.049)*sun*uDay;
+    if(uAerial>.5){
+        density*=1.-.39*smoothstep(48.,208.,p.y);
+        f=1.-exp(-density*max(0.,dist-590.));
+        fog*=vec3(.74,.833,.91);
+        f=mix(f,.735,smoothstep(5300.,29500.,dist));
+    }
     float lowCloud=smoothstep(24.,85.,p.y)*(1.-smoothstep(122.,189.,p.y));
     float t=lowCloud*smoothstep(60.,420.,dist)*smoothstep(.49,.77,cloudLayer(p))*mix(.38,.63,uStorm);
     f=1.-(1.-f)*(1.-t);
@@ -63,6 +69,7 @@ vec3 atmosphere(vec3 p,vec3 col){
 vec3 skyColor(vec3 ray){
     float a=atan(ray.z,ray.x)-atan(uSun.z,uSun.x);
     float y=1.-asin(clamp(ray.y,0.,1.))*.63661977;
+    y-=.154*uAerial*smoothstep(-.027,.134,ray.y)*(1.-smoothstep(.137,.62,ray.y));
     float u=fract(a/TAU+.594727);
     float alt=asin(clamp(uSun.y,0.,1.))*.63661977;
     float v=clamp(y+(alt-.5332)*smoothstep(0.,.15,1.-y),.003,.996);
@@ -75,5 +82,5 @@ vec3 skyColor(vec3 ray){
     col=mix(col,overcast,uStorm*.96);
     float sun=max(0.,dot(ray,uSun));
     col+=vec3(1.,.85,.55)*(pow(sun,330.)*.21+smoothstep(.999895,.999976,sun)*1.2)*uDay*(1.-uStorm);
-    return mix(uFog,col,smoothstep(-.025,.103,ray.y));
+    return mix(uFog,col,smoothstep(-.025,mix(.103,.049,uAerial),ray.y));
 }

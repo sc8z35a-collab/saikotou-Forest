@@ -29,7 +29,7 @@ class Program {
     }
 public:
     void create(const Storage& fs,const string& vert,const string& frag,const string& defs=""){
-        const string head="#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2DArray;\nprecision highp usampler2D;\nprecision highp sampler2DShadow;\n"+defs+"\n";
+        const string head="#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DArray;\nprecision highp usampler2D;\nprecision highp sampler2DShadow;\n"+defs+"\n";
         auto load=[&](string path){
             string src=fs.text("glsl/"+path);
             auto pos=src.find("// COMMON");

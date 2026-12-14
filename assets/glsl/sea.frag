@@ -5,15 +5,30 @@ in float vWave;
 flat in float vLake;
 out vec4 outColor;
 uniform sampler2D uWaves;
+uniform usampler2D uHeight;
+// Offshore the perspective mesh is sparse. Resolve the intertidal zone at
+// terrain resolution instead of interpolating it across the ocean triangles.
+float seabed(vec2 p){
+    vec2 z=p+vec2(576,1472);
+    if(z.x<0.||z.x>=1152.||z.y<0.||z.y>=2944.)return -56.;
+    ivec2 q=ivec2(z);
+    vec2 k=fract(z);
+    vec4 h=vec4(texelFetch(uHeight,q,0).r,texelFetch(uHeight,q+ivec2(1,0),0).r,
+                texelFetch(uHeight,q+ivec2(0,1),0).r,texelFetch(uHeight,q+ivec2(1,1),0).r)*.005-64.;
+    return mix(mix(h.x,h.y,k.x),mix(h.z,h.w,k.x),k.y);
+}
 void main(){
     vec3 p=vP;
     vec3 toEye=uEye-p;float d=length(toEye);
     vec3 eye=toEye/d;
-    float dep=max(vDepth,.001);
+    float dep=vDepth;
+    if(d>44.&&vLake<.5)dep=mix(dep,p.y-seabed(p.xz),smoothstep(44.,97.,d));
+    dep=max(.001,dep);
     float t=uNow;
     vec2 uv=p.xz;
     float distant=smoothstep(22.,290.,d);
     vec2 eddy=(texture(uNoise,uv*.0042).rg-.5);
+    vec3 longWave=texture(uNoise,uv*.00093+vec2(-.0008,.00036)*t).rgb-.5;
     uv+=eddy*(.45+4.4*distant);
     float scale=mix(1.,.56,vLake);
     mat2 spin=mat2(.82,.572,-.572,.82);
@@ -22,20 +37,22 @@ void main(){
     vec4 c=texture(uWaves,uv*.016+vec2(-.002,.003)*t);
     vec4 flow=texture(uNoise,uv*.049-t*.004);
     vec2 g=(a.xy-.5)*.44+(b.xy-.5)*.25+(c.xy-.5)*.69;
-    g+=vec2(.044,.145)*cos(dot(uv,vec2(.16,.72))+t*1.52)+vec2(-.053,.054)*cos(dot(uv,vec2(-.42,.49))+t*1.085);
-    g=mix(g,g*.22+eddy*.61,distant);
+    g+=(vec2(.044,.145)*cos(dot(uv,vec2(.16,.72))+t*1.52)+vec2(-.053,.054)*cos(dot(uv,vec2(-.42,.49))+t*1.085))
+       *(1.-smoothstep(45.,178.,d));
+    g=mix(g,g*.32+eddy*.33+longWave.rg*.101,distant);
+    g*=1.-.76*smoothstep(1500.,5500.,d);
     vec3 n=normalize(vec3(-g.x*scale,1.,-g.y*scale));
     vec3 r=reflect(-eye,n);
     float noV=clamp(dot(n,eye),0.,1.);
     float f=.058+.85*pow(1.-noV,4.1);
     vec3 sky=skyColor(vec3(r.x,abs(r.y),r.z));
-    vec3 deep=mix(vec3(.026,.189,.27),vec3(.1,.18,.135),vLake);
-    vec3 shallow=mix(vec3(.17,.61,.60),vec3(.28,.42,.32),vLake);
-    vec3 color=mix(shallow,deep,1.-exp(-.27*dep));
+    vec3 deep=mix(vec3(.014,.156,.231),vec3(.1,.18,.135),vLake);
+    vec3 shallow=mix(vec3(.095,.623,.598),vec3(.28,.42,.32),vLake);
+    vec3 color=mix(shallow,deep,1.-exp(-mix(.168,.27,vLake)*dep));
     color*=mix(.28,1.,uDay)*(1.-uStorm*.33);
-    color*=.82+.26*flow.b+.12*vWave;
+    color*=.83+.29*flow.b+.12*vWave+.29*longWave.b;
     color+=vec3(.09,.12,.09)*smoothstep(.54,.81,a.b)*exp(-.81*dep)*uDay;
-    color=mix(color,sky*vec3(.76,.9,.96),f);
+    color=mix(color,sky*vec3(.57,.78,.9),f*(1.-.44*uAerial));
     float shadow=shadeAt(p,n);
     float sh=pow(max(0.,dot(normalize(eye+uSun),n)),278.);
     color+=vec3(1.,.914,.79)*sh*2.55*uDay*(1.-uStorm)*shadow;
@@ -46,8 +63,13 @@ void main(){
     float foam=clamp(wash*.95+breaker*.81+smoothstep(.77,1.35,vWave)*.49,0.,1.);
     float lace=smoothstep(.51,.93,.49*a.b+.28*b.b+.34*c.b+.53*foam-.11);
     foam=clamp(foam*(.22+1.16*lace+.18*(flow.r-.5)),0.,1.)*(1.-vLake);
+    float swell=mix(.9,.25,smoothstep(.37,1.9,dep+eddy.x*1.8+longWave.r*2.1));
+    float spray=(1.-smoothstep(1.7,4.6,dep))*(.849+1.57*eddy.y+longWave.r*.37)*swell;
+    spray+=.39*smoothstep(.54,.87,.52+eddy.x*.89+longWave.g*.39)*
+           smoothstep(.63,1.42,dep)*(1.-smoothstep(1.61,3.41,dep));
+    foam=mix(foam,spray,smoothstep(105.,520.,d))*(1.-vLake);
     color=mix(color,vec3(.91,.955,.95)*mix(.21,1.,uDay),foam);
     color*=mix(.62,1.,shadow);
     float alpha=mix(.19,.99,1.-exp(-1.46*dep))+f*.48+foam;
-    outColor=vec4(atmosphere(p,color),clamp(alpha,.18,1.));
+    outColor=vec4(atmosphere(p,color),clamp(alpha+.68*uAerial,.18,1.));
 }
