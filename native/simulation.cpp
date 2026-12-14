@@ -354,8 +354,29 @@ View Simulation::follow()const{
     vec3 center=lift(plane(player()),camBase+1.357f+bob-.24f*swimming);
     float distance=(inCover?1.94f:2.38f)+.43f*run;
     float offset=(inCover?.477f:.647f)*shoulder;
-    vec3 ideal=center+right*offset-dir*distance+up*.122f;
-    vec3 eye=world().camera(center,ideal);
+    if(world().blocked(plane(center),center.y-.205f,.41f,.205f,true)){
+        // Recover from geometry close to the head after a tight turn.
+        for(float side:{-1.f,1.f}){
+            vec3 shifted=center+right*(side*.23f);
+            if(!world().blocked(plane(shifted),shifted.y-.205f,.41f,.205f,true)){
+                center=shifted;offset=side*.31f;break;
+            }
+        }
+    }
+    vec3 behind=center-dir*distance+up*.122f;
+    vec3 ideal=behind+right*offset;
+    vec3 eye=world().camera(center,ideal,.205f);
+    if(length(eye-ideal)>.053f){
+        // Shoulder against a wall. Keep useful distance down the corridor by
+        // moving the lens towards the spine before pulling it into the actor.
+        vec3 mid=world().camera(center,behind,.205f);
+        vec3 candidate=world().camera(mid,mid+right*offset,.205f);
+        candidate=world().camera(center,candidate,.205f);
+        if(length(candidate-center)>length(eye-center)+.064f){
+            eye=candidate;
+            offset=dot(eye-center,right);
+        }
+    }
     float d=length(eye-center);
     if(d<.68f){
         vec3 upCenter=center+up*.232f;

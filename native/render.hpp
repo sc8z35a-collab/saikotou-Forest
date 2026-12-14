@@ -39,6 +39,8 @@ struct Renderer{
     vec3 shadowCenter{0};
     Target scene,shade;
     Texture mats,normals,foliage,skies,heights,soil,ao,noise,foam,kit;
+    Texture visibility[sites.size()];
+    vec3 roomStart{0};
     GpuBatch patch,ocean,pond;
     GpuModel hero,effects,ship;
     GpuModel objects[levels][FormCount];

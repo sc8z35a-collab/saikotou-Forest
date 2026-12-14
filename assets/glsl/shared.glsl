@@ -1,6 +1,8 @@
 // World coordinates are metres from the centre of the island, y up.
 uniform vec3 uEye, uSun, uDirect, uAmbient, uFog;
 uniform vec4 uFire,uLamp;
+uniform highp sampler3D uRoom;
+uniform vec3 uRoomOrigin,uRoomScale;
 uniform float uNow, uDay, uDusk, uStorm, uDensity, uAerial;
 uniform mat4 uShadow;
 uniform sampler2DShadow uDepthMap;
@@ -30,9 +32,17 @@ vec3 lit(vec3 p,vec3 n,vec3 albedo,float ao,float gloss,float transmission){
     float nl=dot(n,uSun);
     float hemi=sat(.61+.39*n.y);
     float sh=shadeAt(p,n);
+    vec3 cell=(p+n*.202-uRoomOrigin)*uRoomScale;
+    float room=1.;
+    if(all(lessThan(abs(cell-.5),vec3(.5)))){
+        float sky=textureLod(uRoom,cell,0.).r;
+        room=mix(.27,1.,smoothstep(.12,.875,sky));
+        ao*=room;
+    }
     float cloud=mix(.56,1.,smoothstep(.24,.69,cloudLayer(p)));
     float light=(max(0.,nl)+transmission*(.18+.42*max(0.,-nl)))*cloud*sh;
-    vec3 amb=uAmbient*mix(vec3(.62,.58,.54),vec3(1.),hemi);
+    vec3 amb=uAmbient*mix(vec3(.74,.69,.64),vec3(1.),hemi);
+    amb*=mix(vec3(1.19,1.05,.88),vec3(1.),room);
     vec3 diffuse=amb*ao+uDirect*(light*mix(ao,1.,.64));
     vec3 halfV=normalize(v+uSun);
     float spec=pow(max(0.,dot(n,halfV)),mix(14.,74.,gloss))*gloss*sh*max(0.,nl);

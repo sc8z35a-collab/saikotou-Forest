@@ -1,4 +1,5 @@
 #include "render.hpp"
+#include "interior.hpp"
 
 namespace isle {
 namespace {
@@ -70,6 +71,14 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     soil.load(Relief::sw,Relief::sh,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,map.land.soilMap.data(),true,false,true);
     ao.load(Relief::width,Relief::height,GL_R8,GL_RED,GL_UNSIGNED_BYTE,map.occlusion.data(),true,false,true);
     field(files,noise,"world/noise.bin");field(files,foam,"world/surf.bin");
+    Bytes ambient(Interior::volume);
+    for(size_t i=0;i<sites.size();i++){
+        auto data=files.read(Interior::asset(i));uLongf len=ambient.size();
+        require(uncompress(ambient.data(),&len,data.data(),data.size())==Z_OK&&len==ambient.size(),"Room light");
+        visibility[i].setup(GL_TEXTURE_3D);
+        glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
+        glTexImage3D(GL_TEXTURE_3D,0,GL_R8,Interior::width,Interior::height,Interior::depth,0,GL_RED,GL_UNSIGNED_BYTE,ambient.data());
+    }
     patch.load(makeGrid(34,32,true));
     ocean.load(makeGrid(q==0?106:178,1,false,true));
     pond.load(makeGrid(20,1,false));
@@ -101,6 +110,7 @@ void Renderer::destroy(){
     for(auto p:{&mats,&normals,&foliage,&skies,&heights,&soil,&ao,&noise,&foam,&kit})p->destroy();
     for(auto& row:objects)for(auto& ob:row)ob.destroy();
     for(auto& h:homes)h.destroy();
+    for(auto& tex:visibility)tex.destroy();
     patch.destroy();ocean.destroy();pond.destroy();
     hero.destroy();effects.destroy();ship.destroy();
     if(empty)glDeleteVertexArrays(1,&empty);
@@ -123,6 +133,7 @@ void Renderer::send(Program& p,const Frame& f,bool depth){
     p.set("uHero",f.player);
     p.set("uLamp",f.lamp);p.set("uFire",f.fire);
     p.set("uInside",f.inside?1.f:0.f);
+    p.set("uRoom",13);p.set("uRoomOrigin",roomStart);p.set("uRoomScale",vec3(1.f)/Interior::meters());
     p.set("uTiles",0);p.set("uSky",2);p.set("uHeight",3);p.set("uSoil",4);
     p.set("uNormal",5);p.set("uDepthMap",6);p.set("uNoise",7);p.set("uWaves",8);p.set("uOcclusion",9);
 }
@@ -231,6 +242,11 @@ void Renderer::render(const Frame& f){
     if(!scene.fbo)return;
     stats={};serial++;
     light.set(f.hour,f.storm);
+    if(f.inside){
+        // Interior exposure adapts to shade without brightening the actual sky.
+        light.sky*=1.38f;
+        light.light*=1.11f;
+    }
     const View& v=f.view;
     if(f.aerial)light.density*=.081f;
     if(f.actor)hero.load(*f.actor,true);
@@ -244,6 +260,12 @@ void Renderer::render(const Frame& f){
     shadowVP=ortho(-extent,extent,-extent,extent,.1f,550.f)*lookAt(center+light.sun*275.f,center,up);
     mats.bind(0);foliage.bind(1);skies.bind(2);heights.bind(3);soil.bind(4);
     normals.bind(5);noise.bind(7);foam.bind(8);ao.bind(9);
+    size_t nearest=0;
+    for(size_t i=1;i<sites.size();i++){
+        if(length(sites[i].center-plane(v.eye))<length(sites[nearest].center-plane(v.eye)))nearest=i;
+    }
+    roomStart=Interior::start(world().houses[nearest]);
+    visibility[nearest].bind(13);
     glDisable(GL_BLEND);glDisable(GL_CULL_FACE);glEnable(GL_DEPTH_TEST);glDepthMask(GL_TRUE);glDepthFunc(GL_LESS);
     shade.bind();
     glClear(GL_DEPTH_BUFFER_BIT);

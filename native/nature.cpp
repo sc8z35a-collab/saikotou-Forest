@@ -177,7 +177,7 @@ struct Tree {
                     float u=j/float(seg);
                     vec3 p=ray(a,h*(1.37f*u-.81f*u*u),d*u);
                     vec3 n=safe(ray(a,u+.42f,.67f));
-                    m.leaf.card(prev,p,ray(a+pi*.5f,.073f,w),n,mat,vec3(.75f,.98f,.76f)*(.68f+u*.41f),
+                    m.leaf.card(prev,p,ray(a+pi*.5f,.073f,w),n,mat,vec3(.87f,.93f,.82f)*(.64f+u*.47f),
                        .37f*u,{float(j-1)/seg,u},.37f*(j-1)/seg);
                     prev=p;
                 }

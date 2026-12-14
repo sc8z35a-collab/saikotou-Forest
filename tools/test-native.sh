@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Run the game core on a surfaceless EGL context, or capture specific views.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out="${NATIVE_OUT:-$PWD/.build/native}"
+mkdir -p "$out"/{obj,frames}
+out="$(realpath "$out")"
+export EGL_PLATFORM="${EGL_PLATFORM:-surfaceless}"
+export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
+export MESA_SHADER_CACHE_DIR="${MESA_SHADER_CACHE_DIR:-$out/shaders}"
+cxx="${CXX:-c++}"
+flags=(-std=c++17 -O2 -Wall -Wextra -pipe -Inative -Itests)
+if [[ -n "${GLM_ROOT:-}" ]];then flags+=(-I"$GLM_ROOT");fi
+if [[ -n "${GL_INCLUDES:-}" ]];then flags+=(-I"$GL_INCLUDES");fi
+if [[ "${SANITIZE:-0}" == 1 ]];then
+    flags+=(-O1 -fsanitize=undefined,address -fno-omit-frame-pointer -g)
+fi
+key=$(printf '%s\n' "$cxx" "${flags[@]}" | sha256sum | cut -c1-12)
+build="$out/obj/$key"
+mkdir -p "$build"
+objects=()
+object() {
+    local f="$1" o="$build/$(basename "$1").o"
+    if [[ ! -s "$o" || "$f" -nt "$o" || -n "$(find native tests -name '*.hpp' -newer "$o" -print -quit)" ]];then
+        "$cxx" "${flags[@]}" -c "$f" -o "$o.tmp"
+        mv "$o.tmp" "$o"
+    fi
+    objects+=("$o")
+}
+for src in native/*.cpp;do
+    [[ "$src" == native/android.cpp ]] || object "$src"
+done
+linktest() {
+    local name="$1"
+    local linked=("${objects[@]}")
+    object "tests/$name.cpp"
+    "$cxx" "${flags[@]}" "${objects[@]}" -lz "${WEBP_LINK:--lwebp}" "${EGL_LINK:--lEGL}" -lGLESv2 -o "$build/$name"
+    objects=("${linked[@]}")
+}
+mode="${1:-test}"
+if (( $# )); then shift; fi
+case "$mode" in
+test)
+    python3 tools/check_materials.py
+    linktest gameplay
+    "$build/gameplay" "$out"
+    linktest capture
+    "$build/capture" 960 480 "$out/frames" t2.6 t9 t16.7 t22 inside upstairs villa rain night bag
+    ;;
+capture)
+    linktest capture
+    "$build/capture" "${WIDTH:-1440}" "${HEIGHT:-720}" "$out/frames" "$@"
+    ;;
+record)
+    linktest record
+    width="${WIDTH:-1280}"; height="${HEIGHT:-640}"; fps="${FPS:-24}"
+    frames="${FRAMES:-$((fps * 24))}"
+    "$build/record" "$width" "$height" "$fps" "$frames" "$out/sound.f32" |
+        ffmpeg -v warning -y -f rawvideo -pix_fmt rgba -video_size "${width}x${height}" -framerate "$fps" -i - \
+            -vf vflip -c:v libx264 -preset fast -crf 18 -threads 2 -pix_fmt yuv420p "$out/film.mp4"
+    ffmpeg -v warning -y -i "$out/film.mp4" -f f32le -ar 48000 -ac 2 -i "$out/sound.f32" \
+        -c:v copy -c:a aac -b:a 160k -movflags +faststart -shortest "$out/arrival.mp4"
+    ;;
+*) echo "Usage: tools/test-native.sh [test | capture SCENE... | record]" >&2; exit 2;;
+esac

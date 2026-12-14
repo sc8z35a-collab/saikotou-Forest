@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.AudioManager;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Bundle;
@@ -28,11 +29,20 @@ public final class IslandActivity extends Activity {
     private CoastView view;
     private volatile boolean pack;
     private volatile boolean failed;
+    private volatile boolean audible;
+    private AudioManager sound;
+    private final Runnable checkAudio = new Runnable() {
+        @Override public void run() {
+            audible = sound != null && !sound.isStreamMute(AudioManager.STREAM_MUSIC) &&
+                    sound.getStreamVolume(AudioManager.STREAM_MUSIC) > 0;
+            view.postDelayed(this, 900);
+        }
+    };
 
     private static native long open(AssetManager assets, String dir);
     private static native void surface(long ptr);
     private static native void resize(long ptr, int width, int height);
-    private static native int render(long ptr, long nanos);
+    private static native int render(long ptr, long nanos, boolean audible);
     private static native void touch(long ptr, int action, int id, float x, float y);
     private static native void pause(long ptr);
     private static native void close(long ptr);
@@ -78,6 +88,8 @@ public final class IslandActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         immersive();
+        sound = getSystemService(AudioManager.class);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
         engine = open(getAssets(), getFilesDir().getAbsolutePath());
         view = new CoastView();
         setContentView(view);
@@ -89,10 +101,16 @@ public final class IslandActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         immersive();
-        if (view != null) view.onResume();
+        if (view != null) {
+            checkAudio.run();
+            view.onResume();
+        }
     }
     @Override protected void onPause() {
-        if (view != null) view.onPause();
+        if (view != null) {
+            view.removeCallbacks(checkAudio);
+            view.onPause();
+        }
         if (engine != 0) pause(engine);
         super.onPause();
     }
@@ -120,7 +138,7 @@ public final class IslandActivity extends Activity {
         @Override public void onSurfaceChanged(GL10 gl,int w,int h){ resize(engine,w,h); }
         @Override public void onDrawFrame(GL10 gl){
             if (failed || engine == 0) return;
-            int status = render(engine,System.nanoTime());
+            int status = render(engine,System.nanoTime(),audible);
             pack = status == 1;
             if (status < 0) {
                 failed = true;

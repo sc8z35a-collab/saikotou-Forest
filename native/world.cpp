@@ -172,6 +172,26 @@ void Island::grow(){
         item(Flint,land.point({26.6f-2.1f*i,1243.9f-4*i},.08f),.82f*i);
     }
     item(Flask,land.point({29.5f,1252.2f},.07f),.73f);
+    // Saplings and thickets have taken over the drip line. Keep the actual
+    // stair treads, doorways, and the approaches through the arches clear.
+    for(size_t n=0;n<houses.size();n++){
+        auto& h=houses[n];
+        Random rnd(uint32_t(n+7)*78293U);
+        bool villa=h.site.villa;
+        for(int i=0;i<(villa?106:73);i++){
+            float side=(i&1)?-1.f:1.f;
+            vec2 edge=villa?vec2(14.15f,10.82f):vec2(9.17f,7.08f);
+            vec2 d;
+            if(i%4<2)d=vec2{rnd(-1,1)*edge.x,side*(edge.y+rnd(.08f,4.7f))+(villa?0:1)};
+            else d=vec2{side*(edge.x+rnd(.22,5.4f)),rnd(-1,1)*edge.y};
+            if(d.y>0&&(abs(d.x)<2.36f||(villa&&abs(abs(d.x)-7.86f)<1.72f)))continue;
+            float height=rnd(.47f,1.11f);
+            Form t=i%23==0?Young:i%4==0?Thorn:i%3?Fan:Rush;
+            vec2 p=h.site.center+d;
+            float shade=rnd(.64,1.06);
+            plant(t,land.point(p,-.053f),rnd(0,tau),vec3(height),shade);
+        }
+    }
     logMessage("Forest %d trees, %d boulders, %d reusable item slots",totals[0]+totals[1]+totals[2]+totals[3]+totals[4]+totals[5],totals[6]+totals[7]+totals[8],itemCount);
 }
 void Island::detail(PlantPatch& patch,int x,int z)const{
@@ -182,12 +202,18 @@ void Island::detail(PlantPatch& patch,int x,int z)const{
         vec2 p=vec2(x,z)*12.f+vec2(dx,dz);
         float y=land.at(p);if(y<-.45f||land.depth(p)>.012f)continue;
         vec4 m=land.soil(p);
-        float amount=m.z;
+        float amount=m.z,overgrown=0;
         for(const auto& h:houses){
-            vec2 d=abs(p-h.site.center);
-            float side=max(d.x-(h.site.villa?15.6f:10.1f),d.y-(h.site.villa?12.4f:9.8f));
-            if(side<.55f)amount=0;
-            else if(side<8.f&&m.y<.7f)amount=max(amount,ramp(0,4,side)*.83f);
+            bool villa=h.site.villa;
+            vec2 d=p-h.site.center;
+            float side=max(abs(d.x)-(villa?14.f:8.85f),abs(d.y-(villa?0:1))-(villa?10.57f:7.08f));
+            if(side<0){amount=0;break;}
+            if(side>11.f)continue;
+            float path=d.y>0?ramp(1.56f,2.96f,abs(d.x)):1.f;
+            if(villa&&d.y>0)path*=ramp(.91f,1.97f,abs(abs(d.x)-7.86f));
+            float clump=.68f+.21f*sin(1.21f*d.x+1.69f*d.y)+.27f*sin(d.y*.713f-d.x*.51f);
+            overgrown=path*clump*ramp(10.8f,.17f,side);
+            break;
         }
         float s=rnd(.47f,1.24f),shade=rnd(.7f,1.13f);
         float k=rnd();
@@ -197,10 +223,10 @@ void Island::detail(PlantPatch& patch,int x,int z)const{
         }else if(k<.144f&&y>.4f){
             type=rnd()<.43f?Branch:LeafFall;s*=rnd(.48,1.32);
         }else{
-            if(y<1.02f||rnd()>(amount*.94f+.035f)*(1-ramp(.50,.88,m.y)))continue;
+            if(y<1.02f||rnd()>max(overgrown*1.54f,(amount*.94f+.035f)*(1-ramp(.50,.88,m.y))))continue;
             type=k<.29f?Fan:k<.51f?Weed:k<.63f?Rush:k<.68f?Dry:Tuft;
             if(type==Fan)s*=.62f;
-            if(m.y>.4f)s*=.58f;
+            if(m.y>.4f)s*=mix(.58f,1.11f,ramp(.05f,.54f,overgrown));
             if(i%2==0&&type==Tuft)s*=.64f;
         }
         vec3 loc=lift(p,y+(type<Thorn?-.02f:type>=Branch?.02f:-.055f));

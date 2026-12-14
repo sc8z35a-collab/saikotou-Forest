@@ -243,6 +243,7 @@ struct Builder {
                         float rot=k*random(-.26,.08);
                         vec3 m=q+axis*(k*(gap*.5f+.421f));
                         box(m,axis*.714f+up*1.59f+abs(normal)*.091f,plaster?OldPaint:Door,old,1.44f,rot);
+                        obstacle(m+normal*.021f,axis*.756f+up*1.59f+abs(normal)*.301f);
                         for(int j=0;j<8;j++){
                             if(random()<.16f)continue;
                             box(m+up*(j*.166f-.591f)+normal*.061f,axis*.553f+up*.11f+abs(normal)*.07f,Faded,old*.79f,1.35f,rot);

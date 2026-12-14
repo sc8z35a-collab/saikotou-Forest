@@ -33,7 +33,8 @@ int main(int argc,char** argv) try {
         if(name=="steps")place({14,1207.8},0,.035,0);
         if(name=="villa")place({220.6,894.1},.32,.115,0);
         if(name=="arches")place({225,884},.11,-.04,.3);
-        if(name=="upstairs")place({223,883},-1.48,-.045,4.46);
+        if(name=="shutters")place({223,883},-1.48,-.045,4.46);
+        if(name=="upstairs")place({223,884.23},-1.48,-.045,4.46);
         if(name=="spring")place({61,1174},.59,-.23,0);
         if(name=="forest")place({28,1206},1.90,-.06,0);
         if(name=="north"){place({55,-1135},.19,-.13,0);sim.storm=.83;}

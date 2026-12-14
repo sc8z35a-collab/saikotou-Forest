@@ -44,6 +44,10 @@ struct Phone {
         AAudioStreamBuilder_setDirection(builder,AAUDIO_DIRECTION_OUTPUT);
         AAudioStreamBuilder_setFormat(builder,AAUDIO_FORMAT_PCM_FLOAT);
         AAudioStreamBuilder_setChannelCount(builder,2);
+        // Environmental sound tolerates a longer buffer. Keep the number of
+        // callback wakes low when Android is mixing more than one source.
+        AAudioStreamBuilder_setPerformanceMode(builder,AAUDIO_PERFORMANCE_MODE_POWER_SAVING);
+        AAudioStreamBuilder_setFramesPerDataCallback(builder,1024);
         AAudioStreamBuilder_setDataCallback(builder,[](AAudioStream*,void* ptr,void* data,int32_t n)->aaudio_data_callback_result_t{
             static_cast<Phone*>(ptr)->mixer.mix(static_cast<float*>(data),n);
             return AAUDIO_CALLBACK_RESULT_CONTINUE;
@@ -55,7 +59,10 @@ struct Phone {
         AAudioStreamBuilder_delete(builder);
         if(result!=AAUDIO_OK){output=nullptr;logMessage("Audio unavailable (%d)",result);return;}
         mixer.format(float(AAudioStream_getSampleRate(output)));
-        AAudioStream_requestStart(output);
+        if(AAudioStream_requestStart(output)!=AAUDIO_OK){
+            AAudioStream_close(output);output=nullptr;
+            logMessage("Sound could not start");
+        }
     }
     void init(JNIEnv* env,jclass cls,jobject a,jstring path){
         assets=env->NewGlobalRef(a);activity=(jclass)env->NewGlobalRef(cls);
@@ -98,7 +105,7 @@ struct Phone {
     void setup(JNIEnv* env){
         if(!ready){
             map.build(fs);sim.init(map,fs);
-            sim.sound=[this](Sound s){mixer.play(s);};
+            sim.sound=[this](Sound s){if(output)mixer.play(s);};
             ready=true;
         }
         // Called for a new EGL context, including after an Android context loss.
@@ -120,9 +127,10 @@ struct Phone {
         glCheck("viewport");
         logMessage("Ready %dx%d, render %.2f, intro %.2f",w,h,cap,sim.intro);
     }
-    void frame(int64_t now){
+    void frame(int64_t now,bool audible){
         if(!graphics||!w||!h)return;
-        sound();
+        if(audible)sound();
+        else if(soundTried)stopSound();
         float dt=lastTime?(now-lastTime)*1e-9f:1.f/60;
         lastTime=now;
         if(dt>.0f&&dt<.2f){
@@ -151,10 +159,10 @@ extern "C" JNIEXPORT void JNICALL NATIVE(surface)(JNIEnv* env,jclass,jlong ptr){
 extern "C" JNIEXPORT void JNICALL NATIVE(resize)(JNIEnv*,jclass,jlong ptr,jint w,jint h){
     TRY_CALL(p->viewport(w,h))
 }
-extern "C" JNIEXPORT jint JNICALL NATIVE(render)(JNIEnv*,jclass,jlong ptr,jlong time){
+extern "C" JNIEXPORT jint JNICALL NATIVE(render)(JNIEnv*,jclass,jlong ptr,jlong time,jboolean audible){
     auto* p=reinterpret_cast<Phone*>(ptr);
     if(!p||p->failed)return -1;
-    try{p->frame(time);return p->sim.inventory?1:0;}
+    try{p->frame(time,audible==JNI_TRUE);return p->sim.inventory?1:0;}
     catch(const std::exception& e){p->failed=true;logMessage("Frame failed: %s",e.what());return -1;}
 }
 extern "C" JNIEXPORT void JNICALL NATIVE(touch)(JNIEnv*,jclass,jlong ptr,jint action,jint id,jfloat x,jfloat y){
