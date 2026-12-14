@@ -29,6 +29,21 @@ int main(int argc,char** argv) try {
         if(name=="dune")place({16,1223},-.064f,-.046f,0);
         if(name=="edge")place({22,1255},1.76f,-.163f,0);
         if(name=="cabin")place({21,1209},-.41f,-.063f,0);
+        if(name=="veranda")place({8.4f,1216.8f},.28f,.113f,0);
+        if(name=="palms")place({21.7f,1253.2f},-.59f,.283f,0);
+        if(name=="landfall")place({23.7f,1253.9f},-.48f,.231f,0);
+        if(name=="grove")place({18.62f,1247.45f},-2.02f,.217f,0);
+        if(name=="shade")place({30.49f,1246.43f},.537f,.265f,0);
+        if(name=="wharf")place({18.17f,1232.f},2.87f,.201f,0);
+        if(name=="islander")place({8.61f,1212.21f},.284f,.176f,0);
+        if(name=="glade")place({9.55f,1213.9f},.257f,.214f,0);
+        if(name=="oldhouse")place({5.55f,1215.5f},.435f,.075f,0);
+        if(name=="crown")place({17.4f,1244},-.81f,.831f,0);
+        if(name=="shore")place({34.9f,1249.2f},.48f,.27f,0);
+        if(name=="reef")place({15.87f,1235},-2.64f,.19f,0);
+        if(name=="bank")place({216.82f,949.66f},-.82f,.14f,0);
+        if(name=="salt")place({-235,-288},.39,.177,0);
+        if(name=="loft")place({-221,-301.8f},-1.21,-.05,4.46);
         if(name=="inside")place({13,1198},.26,-.14,1.38);
         if(name=="steps")place({14,1207.8},0,.035,0);
         if(name=="villa")place({220.6,894.1},.32,.115,0);
@@ -65,6 +80,12 @@ int main(int argc,char** argv) try {
             sim.save.hasFlask=1;sim.save.vitals.drinking=.32;sim.save.vitals.temperature=.56;
         }
         sim.makeFrame();
+        if(name=="palmtree")sim.frame.view.set({1.4f,2.03f,1257.6f},{10,6.25f,1247},54,sim.aspect);
+        if(name=="reference")sim.frame.view.set({9.15f,7.01f,1213.75f},{14,9.37f,1199},51,sim.aspect);
+        if(name=="lodging")sim.frame.view.set({8.17f,6.97f,1212.54f},{13.97f,8.99f,1200.3f},57,sim.aspect);
+        if(name=="postcard")sim.frame.view.set({24.5f,2.46f,1255.3f},{17.5f,6.92f,1241.95f},52.4f,sim.aspect);
+        if(name=="bark")sim.frame.view.set({13.21f,3.68f,1242.f},{14.6f,4.7f,1241.f},53,sim.aspect);
+        if(name=="fronds")sim.frame.view.set({13.5f,5.46f,1245.3f},{16,10.93f,1240.5f},67,sim.aspect);
         double t=now();
         r.render(sim.frame);glFinish();
         logMessage("%s: %.3fs, %d draws, %d tris",name.c_str(),now()-t,r.stats.draws,r.stats.triangles);

@@ -12,6 +12,12 @@ inline constexpr int treeCount=6;
 inline constexpr int regularCount=Branch;
 inline constexpr int cellSize=32, cellsX=36,cellsZ=92;
 inline constexpr float jumpStep=.39f;
+// This curve is also used by the swept trunk test. Local y runs from the
+// root collar to the crown. The top bends back toward the vertical.
+inline constexpr float palmHeight=10.45f;
+inline vec2 palmLean(float t){
+    return {t*(2.93f-1.06f*t),.31f*sin(t*4.18f)};
+}
 struct Prop {
     Instance model;
     float radius;

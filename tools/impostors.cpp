@@ -41,7 +41,10 @@ void draw(const Batch& batch,bool alpha,int tree) {
             if(z<depth[at])continue;
             vec3 tex=a.uv*w+b.uv*bc.x+c.uv*bc.y;
             ivec2 uv=ivec2(fract(vec2(tex))*512.f);
-            uint8_t* data=mats[int(tex.z+.5f)+(alpha?SurfaceCount:0)]+(uv.y*512+uv.x)*4;
+            const uint8_t white[]={255,255,255,255};
+            int index=int(tex.z+.5f);
+            const uint8_t* data=index==SolidColor?white:
+                mats.at(index+(alpha?SurfaceCount:0))+(uv.y*512+uv.x)*4;
             if(data[3]<116)continue;
             vec3 base=vec3(data[0],data[1],data[2])/255.f;
             vec3 tint=(vec3(a.tint)*w+vec3(b.tint)*bc.x+vec3(c.tint)*bc.y)/160.f;

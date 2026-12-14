@@ -120,36 +120,119 @@ struct Tree {
         m.leaf.card(top-up*1.24f,top+up,lateral(0)*1.3f,up,7,tint);
     }
     void palm(){
-        vec3 p(0,-.56,0);
-        for(int i=1;i<=12;i++){
-            float t=i/12.f;
-            vec3 next={t*(4.0-2*t),t*10.65f,sin(t*3.6f)*.49f};
-            float r=.236f-.092f*t;
-            m.solid.rod(p,next,r+.012f,r,Palm,vec3(1.17,1.10,.94),lod?6:10,false,1.42f);
-            if(!lod)m.solid.rod(next,next+up*.056f,r+.021f,r+.006f,Pine,vec3(.7),10);
-            p=next;
-        }
-        m.solid.ellipsoid(p,vec3(.41f,.62f,.41f),Palm,vec3(.72f,.81f,.54f));
-        for(int j=0;j<(lod?13:23);j++){
-            float t=j/(lod?13.f:23.f);
-            float a=2.4f*j;
-            float h=mix(-2.15f,4.68f,t);
-            float length=(1.0f-abs(.61f-t)*.68f)*rnd(4.36,5.92);
-            vec3 start=p+ray(a,t*.54f-.32f,.18f);
-            vec3 prev=start;
-            vec3 tone=t<.18f?vec3(.96,.68,.51):vec3(.8f+.29f*t,.8f+.33f*t,.89);
-            int steps=lod?3:7;
-            for(int i=1;i<=steps;i++){
-                float u=float(i)/steps;
-                vec3 q=start+ray(a+.08f*u,h*u-3.65f*u*u, length*u*(1.23f-.24f*u));
-                vec3 side=ray(a+pi*.5f,.22f,1.96f);
-                if(!lod)m.solid.rod(prev,q,.041f-.032f*u,.038f-.032f*u,Bamboo,tone,4);
-                m.leaf.card(prev,q,side,safe(ray(a,u+.1f,.6f)),8,tone,.84f*u,{float(i-1)/steps,u},.84f*(i-1)/steps);
-                prev=q;
+        // The old leaf bases leave slanted, irregular rings. Share each ring
+        // between adjacent trunk sections so the normal map flows up the bend.
+        auto axis=[](float t){return lift(palmLean(t),t*palmHeight);};
+        const vec3 crown=axis(1.f);
+        int sides=lod?6:13, bands=lod?10:37;
+        uint32_t ring=0;
+        for(int j=0;j<=bands;j++){
+            float t=mix(-.054f,1.f,(j+(j&&j<bands?rnd(-.16,.16):0.f))/bands);
+            float collar=.153f+.061f*(1.f-t)+.158f*square(1.f-ramp(.0f,.121f,t));
+            float radius=collar+.047f*ramp(.89f,1.f,t)+rnd(-.004,.004);
+            vec3 tangent=safe(axis(t+.002f)-axis(t-.002f));
+            vec3 ex=safe(cross(tangent,vec3(0,0,1))),ez=cross(ex,tangent);
+            float a0=j*2.4f;
+            for(int k=0;k<(lod?1:2);k++){
+                float v=t+k*.0039f;
+                vec3 center=axis(v);
+                vec3 shade=vec3(1.31,1.29,1.24)*mix(.74f,1.f,ramp(0,.16f,v));
+                shade*=((lod?.96f:k?.918f:1.09f)+rnd(-.045,.045))*(1-.42f*ramp(.84f,.98f,v));
+                for(int i=0;i<=sides;++i){
+                    float u=float(i)/sides,ang=u*tau;
+                    vec3 n=ex*cos(ang)+ez*sin(ang);
+                    vec3 q=center+n*(radius+(k?-.005f:.004f)+.006f*sin(ang*4.f+7*t));
+                    q.y+=.032f*sin(ang+a0)+.007f*cos(3.f*ang-a0);
+                    uint32_t b=m.solid.put(q,safe(n+tangent*(k?.174f:-.036f)),{u,1.f-v*7.4f},Palm,shade);
+                    if(i&&ring)m.solid.face(b-sides-2,b-sides-1,b,b-1);
+                }
+                ring++;
             }
         }
-        if(!lod)for(int i=0;i<9;i++)
-            m.solid.ellipsoid(p+ray(i*2.4f,rnd(-.56,-.12),.37f),vec3(.12,.19,.12),Bark,vec3(.8,1.05,.52),7,5);
+        if(!lod)for(int i=0;i<11;i++){
+            float a=i*2.4f;
+            vec3 heel=axis(.04f)+ray(a,0,.24f),tip=axis(0)+ray(a+.12f,-.083f,rnd(.38,.76));
+            m.solid.rod(heel,tip,.073,.025,Palm,vec3(.77f,.74f,.64f),4);
+        }
+        m.solid.ellipsoid(crown,vec3(.36,.53,.36),Palm,vec3(.84f,.81f,.54f),lod?6:10,lod?3:6);
+        // Lower, old fronds hang beneath a spreading middle tier. New leaves
+        // rise above it. Follow a curved rachis and fold each half downward.
+        for(int j=0;j<25;j++){
+            if(lod&&j%3==1)continue;
+            Random leaf(16893u+j*6329u);
+            float t=j/24.f,a=2.39996f*j+leaf(-.2,.2);
+            float len=leaf(5.05f,6.16f)*(1.f-.43f*square((t-.47f)*1.79f));
+            float start=mix(-.78f,1.43f,ramp(.0f,1.f,t))+.31f*std::sin(t*pi)+leaf(-.18,.17);
+            float arc=mix(.81f,1.82f,ramp(.0f,.36f,t))-.99f*ramp(.67f,1.f,t);
+            float twist=leaf(-.43,.39),curl=leaf(-.15,.12);
+            vec3 local=crown+ray(a,t*.64f-.34f,.125f);
+            float width=leaf(.86,1.1);
+            float dry=1.f-ramp(.01f,.175f,t);
+            vec3 tone=mix(vec3(.926f,.95f,1.17f),vec3(1.12f,.72f,.76f),dry);
+            tone*=(.89f+.17f*t)*leaf(.86,1.12);
+            auto point=[&](float u){
+                float mid=start-arc*u;
+                return local+ray(a+curl*u,len/arc*(cos(mid)-cos(start)),len/arc*(sin(start)-sin(mid)));
+            };
+            int steps=lod?4:9,cols=lod?2:4;
+            vec3 prev=local;
+            for(int i=0;i<=steps;i++){
+                float u=float(i)/steps,theta=a+curl*u;
+                vec3 p=point(u);
+                vec3 side=lateral(theta+pi*.5f);
+                vec3 normal=ray(theta,cos(start-arc*u),-sin(start-arc*u));
+                if(!lod&&i){
+                    vec3 c=mix(vec3(1.21f,1.13f,.73f),vec3(.82,.79,.52),dry);
+                    float r=.068f*(1.f-u)+.007f;
+                    auto mark=m.solid.vertices.size();
+                    m.solid.rod(prev,p,r+.008f,r,Bamboo,c,4);
+                    for(size_t k=mark;k<m.solid.vertices.size();++k){
+                        float phase=(i-1+int((k-mark)&1))/float(steps);
+                        m.solid.vertices[k].tint.a=uint8_t(255.f*.68f*ramp(.01f,.85f,phase));
+                    }
+                }
+                prev=p;
+                float span=width*(.17f+.85f*ramp(0,.184f,u))*(1.f-.38f*ramp(.77f,1.f,u));
+                for(int k=0;k<=cols;k++){
+                    float v=float(k)/cols,b=v*2.f-1.f;
+                    vec3 q=p+side*(b*span*.875f);
+                    float fold=.29f+.48f*b*b+dry*.33f;
+                    q-=up*span*abs(b)*fold;
+                    q+=normal*span*b*(twist*u+.068f*sin(theta+8.1f*u));
+                    vec3 n=safe(normal+up*.37f+side*(1.17f*b-twist*u));
+                    float power=ramp(.01f,.85f,u)*(.68f+.32f*abs(b));
+                    vec3 color=tone*(.64f+.37f*ramp(.0f,.42f,u)+.096f*(1.f-abs(b)));
+                    uint32_t vtx=m.leaf.put(q,n,{v,1.f-u},8,color,power);
+                    if(i&&k)m.leaf.face(vtx-cols-2,vtx-cols-1,vtx,vtx-1);
+                }
+            }
+            if(!lod&&j<17){
+                // Sparse individual torn pinnae hang free of the main contour.
+                for(int i=0;i<17;i++){
+                    float u=leaf(.20,.88),theta=a+curl*u;
+                    vec3 side=lateral(theta+pi*.5f)*(i%2?1.f:-1.f);
+                    vec3 stem=point(u);
+                    vec3 front=safe(point(u+.01f)-stem);
+                    float len2=width*leaf(.72,1.16)*(1.13f-.7f*u*u);
+                    vec3 elbow=stem+(side*.46f-up*.21f+front*.12f)*len2;
+                    vec3 tip=elbow+(side*.18f-up*leaf(.37f,.81f)+front*.18f)*len2;
+                    vec3 n=safe(side+up*.68f);
+                    vec3 color=mix(vec3(.25,.354,.14),vec3(.45,.309,.141),dry)*leaf(.62,1.23);
+                    vec3 w=front*.023f;
+                    float bend=ramp(.01f,.85f,u);
+                    uint32_t b=m.solid.put(stem-w,n,{0,1},SolidColor,color,.68f*bend);
+                    m.solid.put(stem+w,n,{1,1},SolidColor,color,.68f*bend);
+                    m.solid.put(elbow+w,n,{1,.5f},SolidColor,color,.85f*bend);
+                    m.solid.put(elbow-w,n,{0,.5f},SolidColor,color,.85f*bend);
+                    m.solid.put(tip,n,{0,0},SolidColor,color*.78f,bend);
+                    m.solid.face(b,b+1,b+2,b+3);m.solid.tri(b+3,b+2,b+4);
+                }
+            }
+        }
+        if(!lod)for(int i=0;i<10;i++){
+            vec3 p=crown+ray(i*2.4f,rnd(-.59,-.22),.43f);
+            m.solid.ellipsoid(p,vec3(.124,.182,.129),Bamboo,vec3(.73,.84,.55),7,4,float(i),.37f);
+        }
     }
     void under(Form t){
         int n=lod?4:9;

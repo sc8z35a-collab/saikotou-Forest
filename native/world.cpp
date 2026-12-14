@@ -69,6 +69,20 @@ bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam)const{
         if(hits||o.radius<=0)return;
         vec3 pos=o.pos();
         vec2 d=p-plane(pos);
+        if(o.type==Coconut&&(cam||h>=1.f)){
+            vec3 size=o.model.size;
+            if(dot(d,d)>square(r+2.46f*size.x))return;
+            float ty=palmHeight*size.y;
+            if(bottom+h<pos.y||bottom>pos.y+ty)return;
+            d=rotate2(d,-o.model.origin.w);
+            vec2 a=palmLean(sat((bottom-pos.y)/ty))*size.x;
+            vec2 b=palmLean(sat((bottom+h-pos.y)/ty))*size.x;
+            vec2 span=b-a;
+            float u=sat(dot(d-a,span)/max(1.e-7f,dot(span,span)));
+            vec2 delta=d-mix(a,b,u);
+            hits=dot(delta,delta)<square(o.radius+r);
+            return;
+        }
         if(dot(d,d)>square(o.radius+r))return;
         if(o.type<=Coconut)hits=bottom+h>pos.y&&bottom<pos.y+9*o.model.size.y;
         else if(o.type==Log){
@@ -205,6 +219,10 @@ void Island::grow(){
             fronds.push_back(p);
     }
     for(vec2 p:fronds)item(PalmBundle,land.point(p,.058f),rake(0,tau));
+    for(auto& p:palms){
+        plant(Coconut,land.point(p.foot,-.17f),p.lean,{p.spread,p.height,p.spread},p.shade,.27f*p.spread);
+        totals[Coconut]++;
+    }
     logMessage("Forest %d trees, %d boulders, %d reusable item slots",totals[0]+totals[1]+totals[2]+totals[3]+totals[4]+totals[5],totals[6]+totals[7]+totals[8],itemCount);
 }
 void Island::detail(PlantPatch& patch,int x,int z)const{

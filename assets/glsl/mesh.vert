@@ -20,12 +20,19 @@ void main(){
     p+=origin.xyz;
     vec3 n=normal/scales.xyz;
     n.xz=rot*n.xz;
-#ifdef CUT
-    float power=tint.a*(.033+.11*uStorm);
-    vec2 phase=p.xz*vec2(.53,.38)+p.y*.28;
-    vec2 wave=sin(vec2(1.51,1.79)*uNow+phase)+.35*sin(phase*3.1+uNow*3.71);
-    p.xz+=power*wave;
-#endif
+    if(tint.a>0.){
+        // Share the wind deformation between the rachis, blade and cutout,
+        // including the shadow pass. Stiff branches have zero flex.
+        float power=tint.a*(.047+.19*uStorm);
+        vec2 phase=p.xz*vec2(.53,.38)+p.y*.28;
+        vec2 wave=sin(vec2(1.51,1.79)*uNow+phase)+.35*sin(phase*3.1+uNow*3.71);
+        p.xz+=power*wave;
+        p.y+=power*.35*wave.y;
+        if(pos.y>4.8){
+            float variation=sin(dot(origin.xz,vec2(.42,.35))+pos.x*.48+pos.z*.63);
+            p.y+=variation*tint.a*min(1.,(pos.y-4.8)*.36)*.37;
+        }
+    }
     vTint=tint.rgb*1.59375*scales.w;
     vP=p;vN=normalize(n);vTex=uv;
     vDist=distance(p,uEye);

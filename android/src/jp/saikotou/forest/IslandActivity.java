@@ -25,7 +25,8 @@ import javax.microedition.khronos.opengles.GL10;
 public final class IslandActivity extends Activity {
     static { System.loadLibrary("saikotou"); }
 
-    private long engine;
+    private volatile long engine;
+    private volatile boolean resumed;
     private CoastView view;
     private volatile boolean pack;
     private volatile boolean failed;
@@ -106,11 +107,13 @@ public final class IslandActivity extends Activity {
         super.onResume();
         immersive();
         if (view == null) return;
+        resumed = true;
         checkAudio.run();
         view.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
     }
     @Override protected void onPause() {
         if (view != null) {
+            resumed = false;
             view.removeCallbacks(checkAudio);
             // Do not wait on a long GPU frame from the UI thread here.
             view.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
@@ -145,7 +148,7 @@ public final class IslandActivity extends Activity {
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config){ surface(engine); }
         @Override public void onSurfaceChanged(GL10 gl,int w,int h){ resize(engine,w,h); }
         @Override public void onDrawFrame(GL10 gl){
-            if (failed || engine == 0) return;
+            if (!resumed || failed || engine == 0) return;
             int status = render(engine,System.nanoTime(),audible);
             pack = status == 1;
             if (status < 0) {

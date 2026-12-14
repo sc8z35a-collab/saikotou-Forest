@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Native, dependency-light Android build for Linux x86-64. Run from any directory.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+builder="$(realpath "$0")"
+cd "$(dirname "$builder")/.."
 OUT="${BUILD_DIR:-$PWD/.build/android}"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 NDK="${ANDROID_NDK_HOME:-$SDK/ndk/27.2.12479018}"
@@ -30,9 +31,10 @@ compile() {
     for file in native/*.cpp; do
         local target="$obj/$(basename "$file").o"
         objects+=("$target")
-        if [[ ! -f "$target" || "$file" -nt "$target" || "$0" -nt "$target" || -n "$(find native -name '*.hpp' -newer "$target" -print -quit)" ]];then
+        if [[ ! -f "$target" || "$file" -nt "$target" || "$builder" -nt "$target" || -n "$(find native -name '*.hpp' -newer "$target" -print -quit)" ]];then
             "$cxx" -std=c++17 -fPIC -O3 -DNDEBUG -ffunction-sections -fdata-sections -fvisibility=hidden \
-                -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wall -Werror=return-type -I"$GLM_ROOT" -c "$file" -o "$target"
+                -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wall -Werror=return-type -I"$GLM_ROOT" -c "$file" -o "$target.tmp"
+            mv "$target.tmp" "$target"
         fi
     done
     "$cxx" -shared -static-libstdc++ -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -Wl,--gc-sections \
@@ -40,18 +42,20 @@ compile() {
         -lGLESv3 -landroid -llog -ljnigraphics -laaudio -lz -o "$dest/libsaikotou.so"
     echo "Built $abi"
 }
-compile arm64-v8a aarch64-linux-android &
-pid1=$!
-compile x86_64 x86_64-linux-android &
-pid2=$!
 aapt2 compile --dir android/res -o "$OUT/res/res.zip"
 aapt2 link -I "$JAR" -o "$OUT/base.apk" --manifest android/AndroidManifest.xml \
     -A assets --java "$OUT/generated" -0 webp -0 bin "$OUT/res/res.zip"
 javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$JAR:$BT/core-lambda-stubs.jar" -d "$OUT/classes" \
     android/src/jp/saikotou/forest/*.java "$OUT"/generated/jp/saikotou/forest/*.java
 d8 --release --min-api 26 --lib "$JAR" --output "$OUT" "$OUT"/classes/jp/saikotou/forest/*.class
-wait "$pid1"
-wait "$pid2"
+compile arm64-v8a aarch64-linux-android &
+pid1=$!
+compile x86_64 x86_64-linux-android &
+pid2=$!
+status=0
+wait "$pid1" || status=$?
+wait "$pid2" || status=$?
+if ((status)); then exit "$status"; fi
 (
   cd "$OUT"
   zip -q -0 base.apk classes.dex lib/{arm64-v8a,x86_64}/libsaikotou.so
@@ -69,5 +73,6 @@ APK="$OUT/bin/Saikotou-Forest.apk"
 apksigner sign --ks "$KEYSTORE" --ks-pass "file:$KEYPASS" --v4-signing-enabled false --out "$APK" "$OUT/aligned.apk"
 apksigner verify --verbose --print-certs "$APK"
 zipalign -c -P 16 4 "$APK"
+python3 tools/check_apk.py "$APK"
 aapt dump badging "$APK" | grep -E '^(package:|sdkVersion|targetSdkVersion|native-code|uses-gl-es|launchable-activity)'
 sha256sum "$APK"

@@ -22,6 +22,24 @@ int main(int argc,char** argv)try{
         require(island.blocked(wreck+crateOffset(i),.34f,1.7f,.25f),"solid cargo");
     require(!island.blocked(strand,relief.at(strand),1.7f,.24f),"free starting sand");
     require(island.camera(lift(wreck,1.f)+vec3(-2,0,4),lift(wreck,1.f)).z>wreck.y+.46f,"wreck camera");
+    int palmCount=0;
+    for(const auto& cell:island.cells)for(const auto& prop:cell.props)palmCount+=prop.type==Coconut;
+    for(const PalmSite& site:palms){
+        int stems=0;
+        island.around(site.foot,1.f,[&](const Prop& o){
+            float d=length(plane(o.pos())-site.foot);
+            if(o.type==Coconut&&d<.01f)stems++;
+            else if(o.type<=Coconut)require(d>1.4f,"overlapping trees around featured palm");
+            if(o.id>=0)require(d>.71f,"trunk overlaps pickup");
+        });
+        require(stems==1&&relief.depth(site.foot)<-.12f,"unplanted or submerged palm");
+        float base=relief.at(site.foot)-.17f;
+        require(island.blocked(site.foot,base+.2f,1.68f,.26f),"walk through palm root");
+        vec2 stem=site.foot+rotate2(palmLean(.73f)*site.spread,site.lean);
+        float high=base+.73f*site.height*palmHeight;
+        require(island.blocked(stem,high-.08f,.16f,.07f,true),"camera clips leaning palm");
+    }
+    logMessage("Coconut palms %d, validated all %zu hand-placed trunks",palmCount,palms.size());
     Simulation g;g.init(island,disk,false);
     auto frames=[&](float seconds){
         int n=std::max(1,int(ceil(seconds*60)));for(int i=0;i<n;i++)g.advance(seconds/n);
