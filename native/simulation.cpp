@@ -136,6 +136,11 @@ void Simulation::pick(const Item& item){
     }
     int yield=item.type==Flask?3:item.type==Kindling?2:1;
     if(item.type==Flask)save.hasFlask=1;
+    if(slot==Fruit){
+        unsigned food=item.type==Nut?1u:item.type==Berries?2u:0u;
+        save.gathered=((save.gathered<<2u)|food)&65535u;
+    }
+    if(slot==Meal)save.meals=(save.meals<<1u)&63u;
     n=min(n+yield,stockLimit(slot));
     gone[item.id]=save.elapsed+(item.type==Ration||item.type==Flask?hourLength*42.f:hourLength*18.f);
     grabbing=1;event(Take);
@@ -150,6 +155,7 @@ bool Simulation::useFire(int i){
     if(!c.built)return false;
     if(c.fuel>0&&save.stock[Clams]&&save.stock[Meal]<stockLimit(Meal)){
         --save.stock[Clams];++save.stock[Meal];c.fuel=max(0.f,c.fuel-9.f);
+        save.meals=((save.meals<<1u)|1u)&63u;
         grabbing=1;event(Match);return true;
     }
     if(save.stock[Wood]&&c.fuel<570){
@@ -179,7 +185,15 @@ void Simulation::useSlot(int k){
     if(k==Fruit||k==Meal){
         --save.stock[k];
         v.eating=min(1.f,v.eating+(k==Meal?.57f:.234f));
-        if(k==Fruit)v.drinking=min(1.f,v.drinking+.184f);
+        if(k==Fruit){
+            unsigned kind=save.gathered&3u;
+            float moisture=kind==1?.184f:kind==2?.091f:.044f;
+            v.drinking=min(1.f,v.drinking+moisture);
+            save.gathered>>=2u;
+        }else{
+            if(save.meals&1u)v.temperature=min(1.f,v.temperature+.049f);
+            save.meals>>=1u;
+        }
         v.health=min(1.f,v.health+.063f);
         event(Chew);drinking=1;
     }
@@ -567,6 +581,9 @@ void Simulation::makeFrame(){
     f.pack.status[3]=v.temperature;f.pack.status[4]=v.stamina;
     for(int i=0;i<6;i++)f.pack.stock[i]=save.stock[i];
     f.pack.stock[6]=1;f.pack.stock[7]=save.lantern;
+    int kind=save.stock[Fruit]?int(save.gathered&3u):0;
+    f.pack.foodIcon=kind==1?8:kind==2?9:1;
+    f.pack.mealIcon=save.stock[Meal]&&(save.meals&1u)?10:2;
     f.pack.withBottle=save.hasFlask;
     f.pack.nearHeat=nearestFire(3.4,true)>=0;
     f.pack.canLight=save.stock[Wood]>=2&&save.stock[Rocks]&&!inWater&&!inCover;
@@ -576,7 +593,7 @@ void Simulation::makeFrame(){
 
 namespace {
 struct Header {
-    uint32_t magic=0x54534f46U, version=3, size=0, count=0,checksum=0;
+    uint32_t magic=0x54534f46U, version=4, size=0, count=0,checksum=0;
 };
 }
 bool Simulation::store()const{
@@ -602,15 +619,17 @@ bool Simulation::restore(){
     if(!in)return false;
     Header h;
     in.read(reinterpret_cast<char*>(&h),sizeof(h));
-    if(!in||h.magic!=Header{}.magic||h.version!=Header{}.version||h.count!=gone.size()||h.size!=sizeof(save))return false;
-    Bytes raw(sizeof(save)+sizeof(float)*gone.size());
+    if(!in||h.magic!=Header{}.magic||h.count!=gone.size())return false;
+    bool legacy=h.version==3&&h.size==offsetof(Expedition,gathered);
+    if(!legacy&&(h.version!=Header{}.version||h.size!=sizeof(save)))return false;
+    Bytes raw(h.size+sizeof(float)*gone.size());
     if(!in.read(reinterpret_cast<char*>(raw.data()),raw.size())||h.checksum!=crc32(0,raw.data(),uInt(raw.size())))return false;
     Expedition state;
-    std::memcpy(&state,raw.data(),sizeof(state));
+    std::memcpy(&state,raw.data(),h.size);
     if(!std::isfinite(state.elapsed)||!std::isfinite(state.solar)||!std::isfinite(length(state.position))||
        abs(state.position.x)>1370||abs(state.position.z)>2290||abs(state.position.y)>248||state.vitals.health<=0)return false;
     for(int i=0;i<6;i++)if(state.stock[i]<0||state.stock[i]>stockLimit(i))return false;
-    std::memcpy(gone.data(),raw.data()+sizeof(save),sizeof(float)*gone.size());
+    std::memcpy(gone.data(),raw.data()+h.size,sizeof(float)*gone.size());
     save=state;return true;
 }
 } // namespace isle

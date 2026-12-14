@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 256 256">
+ <defs>
+  <radialGradient id="b" cx=".32" cy=".24" r=".74"><stop stop-color="#ffc491"/><stop offset=".2" stop-color="#d85536"/><stop offset=".41" stop-color="#b4281d"/><stop offset=".72" stop-color="#831517"/><stop offset="1" stop-color="#410910"/></radialGradient>
+  <linearGradient id="l" x2="0" y2="100%"><stop stop-color="#d4dd88"/><stop offset=".52" stop-color="#8c9a40"/><stop offset=".53" stop-color="#5a7229"/><stop offset="1" stop-color="#33452a"/></linearGradient>
+  <g id="fruit"><circle r="33" fill="url(#b)" stroke="#5a1813" stroke-width="2"/><path d="M2 7l7 1 4-7 1 8 9 2-9 3-1 8-4-9-8-1z" fill="#531e12"/><ellipse cx="-13" cy="-17" rx="8" ry="4" fill="#ffdab4" opacity=".69" transform="rotate(-14)"/></g>
+  <g id="leaf"><path d="M3 0 Q50 -49 103 -2 Q58 43 3 0Z" fill="url(#l)" stroke="#465a23" stroke-width="3"/><path d="M3 0H99M25 0L46 -16 M44 0L64 -14 M22 0L42 13 M47 0L66 12" stroke="#e4df8f" opacity=".68" stroke-width="2.8" fill="none"/></g>
+ </defs>
+ <path d="M67 173Q111 104 175 23 M139 78L194 146 M113 109L128 194" fill="none" stroke="#907044" stroke-width="10"/>
+ <use xlink:href="#leaf" transform="translate(134 90) rotate(218)"/><use xlink:href="#leaf" transform="translate(141 82) rotate(-6)"/><use xlink:href="#leaf" transform="translate(114 103) rotate(160)"/>
+ <use xlink:href="#fruit" x="86" y="131"/><use xlink:href="#fruit" x="195" y="143"/><use xlink:href="#fruit" x="73" y="189"/><use xlink:href="#fruit" x="146" y="112"/><use xlink:href="#fruit" x="132" y="202"/><use xlink:href="#fruit" x="170" y="175"/><use xlink:href="#fruit" x="106" y="157"/>
+</svg>

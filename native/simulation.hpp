@@ -20,6 +20,9 @@ struct Expedition {
     int hasFlask=0;
     int lantern=0;
     std::array<Camp,8> camps{};
+    // LIFO order within the two food pockets. Two bits per gathered food,
+    // one bit per meal. The layout of version 3 up to this point is unchanged.
+    uint32_t gathered=0,meals=0;
 };
 struct Finger{
     int id=-1;

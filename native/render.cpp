@@ -62,7 +62,7 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     pack.create(files,"screen.vert","pack.frag");
     glCheck("programs");
     mats.loadArray(files,"surf/%02d.webp",512,512,SurfaceCount);
-    kit.loadArray(files,"kit/%d.webp",256,256,8,false);
+    kit.loadArray(files,"kit/%d.webp",256,256,11,false);
     normals.loadArray(files,"surf/n%d.webp",512,512,5);
     foliage.loadArray(files,"flora/%02d.webp",512,512,16+treeCount,false);
     skies.loadArray(files,"world/sky%d.webp",2048,512,4,false,false);
@@ -185,7 +185,8 @@ void Renderer::collect(const Frame& f,bool depth){
                 draws[level][type].push_back(v);return;
             }
         }else if(type<=Log){
-            if(rr>square(285.f*q+o.radius*90)||!fr.visible(p,1.f+o.radius*1.4f))return;
+            bool skerry=f.aerial&&type<=Shale&&o.radius>1.38f&&p.y<16.f&&p.y+o.model.size.y>.01f;
+            if((!skerry&&rr>square(285.f*q+o.radius*90))||!fr.visible(p,1.f+o.radius*1.4f))return;
             level=rr<square(29*q)?0:1;
         }else if(type<=LeafFall){
             if(rr>square((type<=Young?92.f:type<=Weed?48.f:32.f)*q)||!fr.visible(p,type<=Young?5.f:2.1f))return;
@@ -302,6 +303,10 @@ void Renderer::render(const Frame& f){
     finish.set("uScene",10);finish.set("uSceneDepth",11);finish.set("uNoise",7);finish.set("uNow",f.time);
     finish.set("uPixel",vec2(1.f/scene.w,1.f/scene.h));
     finish.set("uDepth",vec2(v.nearZ,1.f-v.nearZ/v.farZ));
+    finish.set("uEye",v.eye);finish.set("uFront",v.front);
+    finish.set("uRight",v.right*(t*v.aspect));finish.set("uTop",v.top*t);
+    float focus=(f.aerial||!quality)?0.f:f.cinema*length(v.aim-v.eye);
+    finish.set("uLens",vec3(f.aerial?1.f:0.f,focus,f.cinema));
     finish.set("uQuality",quality);finish.set("uStorm",f.inside?0.f:f.storm);
     finish.set("uStatus",vec4(f.fade,f.wet,f.cold,f.distress));
     finish.set("uLetter",.069f*f.cinema);
@@ -314,6 +319,7 @@ void Renderer::render(const Frame& f){
         pack.use();kit.bind(12);pack.set("uKit",12);pack.set("uTiles",0);
         pack.set("uAspect",v.aspect);pack.set("uOpen",ui.open);pack.set("uPx",1.f/height);
         pack.set("uStick",ui.stick);pack.set("uAxis",ui.axis);
+        pack.set("uFoods",vec2(ui.foodIcon,ui.mealIcon));
         pack.set("uFlags",vec3(ui.canLight,ui.nearHeat,ui.withBottle));
         for(int i=0;i<5;i++)pack.set("uStatus["+std::to_string(i)+"]",ui.status[i]);
         for(int i=0;i<8;i++)pack.set("uStock["+std::to_string(i)+"]",ui.stock[i]);

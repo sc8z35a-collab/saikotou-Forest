@@ -281,8 +281,8 @@ vec3 Actor::draw(const Pose& pose,Model& out)const{
     b.append(head,pivot,skull);
     vec3 nape=pivot+skull*vec3(.005f,-.063f,.131f);
     float loose=ramp(.23f,1.33f,couch+.92f*swim);
-    b.append(tail,nape,body*roll(.685f+.21f*sin(a+.47f)*motion+.06f*sin(t*2.11f)+loose*.69f)*
-                       pitch(-.87f+loose*1.21f+.122f*motion*sin(a)));
+    b.append(tail,nape,body*roll(.685f+.21f*sin(a+.47f)*motion+.06f*sin(t*2.11f)+loose*.33f)*
+                       pitch(-.87f+loose*1.84f+.122f*motion*sin(a)));
     vec3 lampPoint(0);
     for(int i=0;i<2;i++){
         float s=i?1.f:-1.f;

@@ -45,9 +45,10 @@ int main(int argc,char** argv) try {
             require(sim.buildFire(),"Fire test");sim.grabbing=0;
         }
         if(name=="rain"){place({10,1214},.18,-.061,0);sim.storm=.922;}
-        if(name=="bag"){
+        if(name=="bag"||name=="provisions"){
             sim.inventory=true;sim.bagOpen=1;
             int n=0;for(auto& a:sim.save.stock)a=++n;
+            if(name=="provisions"){sim.save.gathered=1;sim.save.meals=1;}
             sim.save.hasFlask=1;sim.save.vitals.drinking=.32;sim.save.vitals.temperature=.56;
         }
         sim.makeFrame();

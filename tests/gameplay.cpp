@@ -42,6 +42,27 @@ int main(int argc,char** argv)try{
     }
     require(g.ready()&&g.settled,"handoff to play");
     logMessage("Opening and first-frame HUD test passed");
+    auto walkTo=[&](vec2 dest){
+        for(int i=0;i<1200;i++){
+            vec2 to=dest-plane(g.player());
+            if(length(to)<.32f)break;
+            g.save.yaw=atan(to.x,-to.y);
+            g.moveAxis={0,-mix(.54f,.97f,ramp(.52f,3.f,length(to)))};
+            g.advance(1.f/60);
+        }
+        g.moveAxis=vec2(0);frames(.34f);g.makeFrame();
+        if(length(dest-plane(g.player()))>.47f){
+            logMessage("Blocked at %.2f, %.2f moving toward %.2f, %.2f",g.player().x,g.player().z,dest.x,dest.y);
+            throw std::runtime_error("unreachable approach");
+        }
+    };
+    walkTo({21,1226});walkTo({14,1212});walkTo({14,1204});walkTo({14,1196});
+    require(g.inCover,"uninterrupted beach walk into cabin");
+    logMessage("Walked from wash-up to cabin floor without relocating the actor");
+    set({223,884.23},-1.48f,4.46f);
+    require(g.frame.actor&&length(g.frame.view.eye-g.player())>1.64f,"gallery shoulder clearance");
+    set({223,883},-1.48f,4.46f);
+    require(g.frame.actor,"gallery shutter hid player");
     int numHomes=0,blocked=0;
     for(auto& h:island.houses){
         vec2 p=h.site.center;
@@ -70,6 +91,21 @@ int main(int argc,char** argv)try{
         numHomes++;
     }
     require(numHomes==6&&blocked==0,"walk-in route");
+    for(float aspect:{4.f/3,16.f/9,20.f/9,21.f/9}){
+        g.aspect=aspect;set(strand);
+        require(g.frame.actor&&g.frame.pack.open==0,"missing shoulder view");
+        vec3 p=g.frame.view.screen(g.player()+up*1.28f);
+        require(p.x>.18f&&p.x<.52f&&p.y>.19f&&p.y<.75f,"hero framing");
+        for(int k=0;k<SlotCount;k++){
+            vec2 slot=slotCenter(k,aspect);
+            require(slot.x>.04f&&slot.x<.96f&&slot.y>.08f&&slot.y<.92f,"unreachable pocket");
+        }
+    }
+    g.aspect=2.f;
+    for(vec2 s:springs){
+        set(s);g.save.vitals.drinking=.12f;g.tap({.78f,.78f});
+        require(g.save.vitals.drinking==1,"dry spring");
+    }
     set({14,1195},0,1.38f);
     auto indoors=g.player();motion({0,-.63f},6);
     require(length(g.player()-indoors)<5.9f,"player walked through cabin");
@@ -99,6 +135,13 @@ int main(int argc,char** argv)try{
     vec3 point=g.frame.view.screen(item.pos+up*.09f);
     g.tap(vec2(point));
     require(g.save.stock[Fruit]==1,"touch pick");
+    g.makeFrame();require(g.frame.pack.foodIcon==8,"coconut icon");
+    for(auto& berry:island.items)if(berry.type==Berries){
+        g.pick(berry);break;
+    }
+    g.makeFrame();require(g.frame.pack.foodIcon==9,"berry icon");
+    g.useSlot(Fruit);g.makeFrame();
+    require(g.frame.pack.foodIcon==8&&g.save.stock[Fruit]==1,"previous item after eating");
     frames(1);g.save.vitals.drinking=.14f;g.save.vitals.eating=.32f;
     g.togglePack();g.tap(slotCenter(Fruit,g.aspect));
     require(g.save.vitals.eating>.5f&&g.save.vitals.drinking>.27f&&g.save.stock[Fruit]==0,"use fruit");
@@ -107,6 +150,8 @@ int main(int argc,char** argv)try{
     require(g.buildFire()&&g.nearestFire(3,true)>=0,"campfire");
     g.save.stock[Clams]=1;g.useSlot(Clams);
     require(g.save.stock[Clams]==0&&g.save.stock[Meal]==1,"campfire cooking");
+    g.makeFrame();
+    require(g.frame.pack.mealIcon==10,"cooked shellfish");
     g.save.stock[Clams]=1;g.save.stock[Meal]=stockLimit(Meal);
     int wood=g.save.stock[Wood];
     g.useSlot(Clams);
@@ -117,6 +162,7 @@ int main(int argc,char** argv)try{
     require(fuel>0&&g.store(),"autosave");
     Simulation next;next.init(island,disk,true);
     require(next.ready()&&next.save.lantern&&next.gone[nut]>0&&abs(next.save.camps[0].fuel-fuel)<.001f,"round-trip save");
+    require(next.frame.pack.mealIcon==10,"food order after restore");
     std::ofstream(saveFolder/"strand.sav",std::ios::trunc)<<"partial";
     require(!next.restore(),"corrupt save accepted");
     set(springs[0]);g.save.vitals.drinking=.1f;g.save.hasFlask=1;

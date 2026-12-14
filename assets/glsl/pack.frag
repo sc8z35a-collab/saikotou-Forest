@@ -4,7 +4,7 @@ in vec2 vUv;
 out vec4 outColor;
 uniform highp sampler2DArray uKit,uTiles;
 uniform float uOpen,uAspect;
-uniform vec2 uStick,uAxis;
+uniform vec2 uStick,uAxis,uFoods;
 uniform float uStatus[5];
 uniform int uStock[8];
 uniform vec3 uFlags;
@@ -99,12 +99,13 @@ void main(){
             col+=.095*edge(abs(pocket+.003)-.0012);
             if(pocket<-.003){
                 vec2 item=(d+vec2(0.,.005))/.141+.5;
-                vec4 img=texture(uKit,vec3(clamp(item,.001,.999),float(cell)));
+                float sprite=cell==1?uFoods.x:cell==2?uFoods.y:float(cell);
+                vec4 img=texture(uKit,vec3(clamp(item,.001,.999),sprite));
                 bool enabledSlot=count>0||(cell==0&&uFlags.z>.5)||cell==7;
                 if(cell==6)enabledSlot=uFlags.x>.5||uFlags.y>.5;
                 float a=img.a;
                 vec3 icon=img.rgb/max(.02,img.a);
-                col*=1.-.5*texture(uKit,vec3(clamp(item-vec2(.023,.042),.001,.999),float(cell))).a;
+                col*=1.-.5*texture(uKit,vec3(clamp(item-vec2(.023,.042),.001,.999),sprite)).a;
                 col=mix(col,enabledSlot?icon*1.11:mix(icon,ivory,.21),a*(enabledSlot?1.:.31));
                 if(cell<=5){
                     int cap=cell==0?4:cell==4?12:cell==2?6:8;

@@ -23,6 +23,7 @@ struct Frame{
         float open=0;
         float status[5]={};
         int stock[8]={};
+        int foodIcon=1,mealIcon=2;
         bool canLight=false,nearHeat=false,withBottle=false;
         vec2 stick{-1,-1},axis{0};
     } pack;

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+ <defs>
+  <radialGradient id="rim" r=".64"><stop stop-color="#ddd5bb"/><stop offset=".54" stop-color="#d3ba92"/><stop offset=".84" stop-color="#766653"/><stop offset="1" stop-color="#31292b"/></radialGradient>
+  <radialGradient id="meat" cx=".37" cy=".22" r=".84"><stop stop-color="#ffeca5"/><stop offset=".6" stop-color="#ed8830"/><stop offset="1" stop-color="#a7411a"/></radialGradient>
+ </defs>
+ <path d="M30 171Q-13 117 56 84Q131 56 202 122Q267 216 150 232Q58 245 30 171Z" fill="#263240" stroke="#958979" stroke-width="6"/>
+ <path d="M29 154Q17 95 81 94Q142 87 216 159 Q238 202 166 214Q85 227 29 154Z" fill="url(#rim)" stroke="#ebd6af" stroke-width="5"/>
+ <path d="M47 130C70 76 143 100 186 155C219 206 99 214 57 162Z" fill="url(#meat)" stroke="#bb5728" stroke-width="6"/>
+ <path d="M69 122C125 82 172 166 134 174Q103 187 88 157Q91 119 150 139" fill="none" stroke="#ffe697" stroke-width="8"/>
+ <path d="M124 89Q191 5 236 75Q246 110 219 148Q156 112 124 89Z" fill="url(#rim)" stroke="#6d6973" stroke-width="6"/>
+ <path d="M69 77Q85 68 70 50T65 19 M102 65Q117 52 100 34T104 5 M139 67Q155 51 136 39T137 14" fill="none" stroke="#fbefd9" stroke-width="7" opacity=".82" stroke-linecap="round"/>
+</svg>
