@@ -4,6 +4,8 @@
 
 [Android 版をダウンロード（23.43 MB）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/codex/island-survival/distribution/Saikotou-Forest.apk)　·　[SHA-256](distribution/SHA256SUMS)
 
+[漂着シーンを見る（24 秒、音声あり）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/codex/island-survival/docs/arrival.mp4)
+
 ![沖合から見た島](docs/screens/island.jpg)
 
 幅 1 km、南北 2.8 km の島で、漂流者の肩越しに森や海岸を歩く一人用のサバイバルゲームです。行き先やクリア条件は決まっていません。初回はタイトル画面や操作説明を挟まず、海上から始まります。
