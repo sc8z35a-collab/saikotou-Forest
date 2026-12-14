@@ -5,17 +5,13 @@ in float vWave;
 flat in float vLake;
 out vec4 outColor;
 uniform sampler2D uWaves;
-uniform usampler2D uHeight;
+// RELIEF
 // Offshore the perspective mesh is sparse. Resolve the intertidal zone at
 // terrain resolution instead of interpolating it across the ocean triangles.
 float seabed(vec2 p){
     vec2 z=p+vec2(576,1472);
     if(z.x<0.||z.x>=1152.||z.y<0.||z.y>=2944.)return -56.;
-    ivec2 q=ivec2(z);
-    vec2 k=fract(z);
-    vec4 h=vec4(texelFetch(uHeight,q,0).r,texelFetch(uHeight,q+ivec2(1,0),0).r,
-                texelFetch(uHeight,q+ivec2(0,1),0).r,texelFetch(uHeight,q+ivec2(1,1),0).r)*.005-64.;
-    return mix(mix(h.x,h.y,k.x),mix(h.z,h.w,k.x),k.y);
+    return floorAt(p);
 }
 void main(){
     vec3 p=vP;

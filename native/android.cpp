@@ -30,6 +30,7 @@ struct Phone {
     int w=0,h=0;
     int64_t lastTime=0;
     float avg=1.f/40.f,cap=1.f;
+    bool software=false;
     int frames=0;
     void stopSound(){
         if(output){AAudioStream_requestStop(output);AAudioStream_close(output);output=nullptr;}
@@ -113,7 +114,7 @@ struct Phone {
         Storage loading=fs;
         loading.image=[this,env](const string& name){return decode(env,name);};
         const string driver=(const char*)glGetString(GL_RENDERER);
-        bool software=driver.find("SwiftShader")!=string::npos||driver.find("Emulator")!=string::npos||driver.find("llvmpipe")!=string::npos;
+        software=driver.find("SwiftShader")!=string::npos||driver.find("Emulator")!=string::npos||driver.find("llvmpipe")!=string::npos;
         graphics->create(loading,map,software?0:2);
         lastTime=0;
     }
@@ -121,8 +122,10 @@ struct Phone {
         if(!graphics||width<=0||height<=0)return;
         w=width;h=height;
         sim.aspect=float(w)/h;
-        cap=min(1.f,sqrt(2400000.f/float(w*h)));
-        if(!graphics->quality)cap=min(cap,.76f);
+        GLint limit;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&limit);
+        cap=min(1.f,min(float(limit)/max(w,h),sqrt(2400000.f/float(w*h))));
+        if(software)cap=min(cap,.76f);
+        avg=1.f/40.f;frames=0;
         graphics->resize(w,h,cap);
         glCheck("viewport");
         logMessage("Ready %dx%d, render %.2f, intro %.2f",w,h,cap,sim.intro);
@@ -133,16 +136,20 @@ struct Phone {
         else if(soundTried)stopSound();
         float dt=lastTime?(now-lastTime)*1e-9f:1.f/60;
         lastTime=now;
-        if(dt>.0f&&dt<.2f){
-            avg=mix(avg,dt,.043f);
-            if(++frames%80==0){
+        if(dt>.0f&&!software){
+            // Include sustained slow frames, but never treat an app resume as
+            // a hardware measurement. Leave the overlay at native resolution.
+            avg=mix(avg,min(dt,.115f),.061f);
+            if(++frames%45==0){
                 float scale=graphics->scale;
-                if(avg>.037f)scale=max(min(cap,.57f),scale-.069f);
-                else if(avg<.023f)scale=min(cap,scale+.039f);
+                if(avg>.037f)scale=max(min(cap,.52f),scale-(avg>.057f?.124f:.064f));
+                else if(avg<.024f)scale=min(cap,scale+.037f);
+                if(graphics->quality==2&&avg>.048f&&scale<.61f)graphics->quality=1;
+                else if(graphics->quality==1&&avg<.026f&&scale>=min(.82f,cap))graphics->quality=2;
                 if(abs(scale-graphics->scale)>.02f)graphics->resize(w,h,scale);
             }
         }
-        sim.advance(min(dt,sim.intro<Simulation::duration?.22f:.092f));
+        sim.advance(min(dt,sim.intro<Simulation::duration?(software?.50f:.22f):.092f));
         sim.makeFrame();mixer.update(sim);graphics->render(sim.frame);
     }
 };

@@ -34,6 +34,8 @@ public:
             string src=fs.text("glsl/"+path);
             auto pos=src.find("// COMMON");
             if(pos!=string::npos)src.replace(pos,9,fs.text("glsl/shared.glsl"));
+            pos=src.find("// RELIEF");
+            if(pos!=string::npos)src.replace(pos,9,fs.text("glsl/height.glsl"));
             return head+src;
         };
         GLuint v=compile(GL_VERTEX_SHADER,load(vert),vert);

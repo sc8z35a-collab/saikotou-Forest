@@ -44,7 +44,7 @@ void main(){
 #else
     vec3 base=texture(uTiles,vTex,-.32).rgb*vTint;
     if(mat==10.||mat==11.||mat==12.){
-        vec2 nor=texture(uNormal,vec3(vTex.xy,3.)).rg*2.-1.;
+        vec2 nor=texture(uNormal,vec3(vTex.xy,mat==12.?5.:3.)).rg*2.-1.;
         n=normalize(n+vec3(n.z*nor.x,nor.y,-n.x*nor.x)*.47);
     }
     if(mat==4.||mat==5.||mat==13.){
@@ -54,11 +54,11 @@ void main(){
         gloss+=.47*(1.-smoothstep(.1,1.24,p.y));
     }
     if(mat==21.||mat==22.||mat==43.)gloss+=.37;
-    if(mat>=61.){
+    if(mat>=99.){
         // Numeric material ids above the surface bank are reserved for the actor.
         base=vTint;gloss=.14;
     }
-    if(mat>69.5&&mat<71.5){
+    if(mat==100.){
         outColor=vec4(atmosphere(p,base),1.);
         return;
     }

@@ -548,11 +548,11 @@ void Simulation::dynamicProps(){
             float t=clock*5.73f+i*1.93f;
             vec3 p=c.place+ray(i*2.4f,.08f,.17f*abs(sin(float(i))));
             vec3 q=p+vec3(.078f*sin(t),(.44f+.17f*cos(t*1.11f))*power,.057f*cos(t));
-            b.rod(p,q,.115,.005,70,{1.38,.48f+.24f*sin(t),.053},5);
-            b.rod(p,mix(p,q,.52f),.123,.024,70,{1.45f,.99f,.37f},5);
+            b.rod(p,q,.115,.005,Emission,{1.38,.48f+.24f*sin(t),.053},5);
+            b.rod(p,mix(p,q,.52f),.123,.024,Emission,{1.45f,.99f,.37f},5);
             float f=fract(clock*.651f+i*.639f);
             auto e=c.place+up*(.51f+1.6f*f)+ray(t*.2f,0,.26f*f);
-            b.rod(e,e+up*.042f,.009f*(1-f),.003f,70,{1.37,.741,.24},4);
+            b.rod(e,e+up*.042f,.009f*(1-f),.003f,Emission,{1.37,.741,.24},4);
         }
     }
     // A few distant gulls circle the coves. Their wing beat is independent.

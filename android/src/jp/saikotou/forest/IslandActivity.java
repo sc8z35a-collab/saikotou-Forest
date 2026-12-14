@@ -98,21 +98,29 @@ public final class IslandActivity extends Activity {
         super.onWindowFocusChanged(focus);
         if (focus) immersive();
     }
+    @Override protected void onStart() {
+        super.onStart();
+        if (view != null) view.onResume();
+    }
     @Override protected void onResume() {
         super.onResume();
         immersive();
-        if (view != null) {
-            checkAudio.run();
-            view.onResume();
-        }
+        if (view == null) return;
+        checkAudio.run();
+        view.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
     }
     @Override protected void onPause() {
         if (view != null) {
             view.removeCallbacks(checkAudio);
-            view.onPause();
+            // Do not wait on a long GPU frame from the UI thread here.
+            view.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
+            view.queueEvent(() -> { if (engine != 0) pause(engine); });
         }
-        if (engine != 0) pause(engine);
         super.onPause();
+    }
+    @Override protected void onStop() {
+        if (view != null) view.onPause();
+        super.onStop();
     }
     @Override protected void onDestroy() {
         if (engine != 0) { close(engine); engine = 0; }

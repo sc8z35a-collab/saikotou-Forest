@@ -2,12 +2,11 @@ layout(location=0) in vec3 pos;
 layout(location=4) in vec4 origin;
 layout(location=5) in vec4 scales;
 uniform mat4 uVP;
-uniform usampler2D uHeight;
+// RELIEF
 out vec3 vP;
 out vec3 vN;
 float elev(ivec2 p){
-    ivec2 q=clamp(p+ivec2(576,1472),ivec2(0),ivec2(1152,2944));
-    return float(texelFetch(uHeight,q,0).r)*.005-64.;
+    return heightSample(p+ivec2(576,1472));
 }
 void main(){
     ivec2 p=ivec2(origin.xz+pos.xz*scales.x);

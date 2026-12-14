@@ -14,7 +14,7 @@ mat3 along(mat3 base,vec3 down,float weight){
 struct Ring {float y,w,d,z=0,x=0;};
 const vec3 leather(.66,.62,.57),belt(.78,.81,.75),copper(1.19,.95,.60),stitch(.85,.76,.57);
 const vec3 jacket(1.04,.99,.87),trousers(.76,.74,.66),skin(.66,.43,.32),hair(.225,.144,.106);
-constexpr int plain=61;
+constexpr int plain=SolidColor;
 // Elliptic garment panels. Slight helical ridges let grazing light catch folds.
 void cloth(Batch& b,std::initializer_list<Ring> profile,int mat,vec3 tint,float fold=0,int steps=18,float tile=1.f){
     auto at=[&](int i)->const Ring&{return profile.begin()[clamp(i,0,int(profile.size())-1)];};
@@ -203,7 +203,7 @@ void Actor::makeBody(){
     torso.rod({.18,.259,.16},{.18,.306,.16},.028,.026,Metal,vec3(.59),10,true);
     torso.box({.179,.177,.161},{.12,.063,.128},Canvas,belt,.52);
     light.rod({0,-.17,0},{0,-.086,0},.047,.059,Metal,vec3(.81),9,true);
-    light.rod({0,-.09,0},{0,.045,0},.052,.046,70,{1.56,1.25,.73},10,true);
+    light.rod({0,-.09,0},{0,.045,0},.052,.046,Emission,{1.56,1.25,.73},10,true);
     light.rod({0,.042,0},{0,.078,0},.066,.044,Metal,copper,10,true);
 }
 void Actor::makeLimb(int index){

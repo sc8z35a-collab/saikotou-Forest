@@ -206,6 +206,8 @@ struct Builder {
         float gap=panel==2?min(exterior?2.75f:3.62f,width-.29f):min(1.95f,width-.69f);
         float sill=panel==1?.96f:0.f,head=panel==2?2.91f:2.64f;
         int outer=plaster?(random()>.73?Spall:Plaster):(variant==1?OldWood:variant==2?Planks:Board);
+        if(plaster&&variant==1&&outer==Spall)outer=SeaPlaster;
+        if(!plaster&&variant==3)outer=GreyTimber;
         vec3 tone=plaster?chalk:vec3(.96,.96,.83);
         auto piece=[&](float x,float y,float w,float h){
             if(w<.02f||h<.015f)return;
@@ -218,7 +220,7 @@ struct Builder {
                 for(int j=0;j<n;j++){
                     vec3 q=pos+up*((j+.5f)*h/n-.5f*h)+normal*(.51f*depth);
                     float tint=random(.77,1.12);
-                    int s=random()<.18?Faded:outer;
+                    int s=random()<.18?(variant==0?GreyTimber:Faded):outer;
                     if(random()<.036f&&exterior)s=Char;
                     box(q,axis*(w-.009f)+up*(h/n-.014f)+abs(normal)*.047f,s,tone*tint,random(1.87,3.24));
                 }
@@ -326,7 +328,7 @@ struct Builder {
         for(int j=0;j<13;j++){
             float z=4.99f+j*.238f;
             for(float x:{-6.575f,-2.188f,2.188f,6.575f})
-                box({x,.022f,z},{4.35,.057,.227},random()>.8f?Faded:Board,vec3(random(.77,1.09)),2.52f);
+                box({x,.022f,z},{4.35,.057,.227},random()>.8f?GreyTimber:Board,vec3(random(.77,1.09)),2.52f);
         }
         stairs(0,7.99f,11.52f,3.12f,.035f,-1.4f,8,false);
         for(float s:{-1.f,1.f}){
@@ -419,7 +421,10 @@ struct Builder {
     }
     void mansion(){
         constexpr float floorH=4.16f;
-        deck({0,0,0},{27.88f,20.94f},.83f,Tile,vec3(.87,.82,.74),2.46f);
+        deck({0,0,0},{27.88f,20.94f},.83f,variant?Mosaic:Tile,vec3(.87,.82,.74),2.46f);
+        // Remains of a tiled walkway underneath the arched loggia.
+        if(!variant)b.box(zero+vec3(0,.002f,8.15f),{27.14f,.021f,2.47f},Mosaic,
+                          vec3(.73,.71,.64),1.24f);
         room({0,4.08,0},{27.87,8.64,20.88});
         // Upper landing has a real opening down to the full-width return stair.
         for(float side:{-1.f,1.f})deck({side*7.833f,floorH,0},{12.19f,20.94f},.245f,Parquet,old,2.3f);

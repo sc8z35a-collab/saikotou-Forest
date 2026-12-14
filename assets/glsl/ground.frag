@@ -23,12 +23,17 @@ void main(){
     float stone=max(1.-smoothstep(.63,.865,n.y+grain*.23),(1.-soil.r)*(1.-smoothstep(.43,4.37,p.y)));
     float patchy=smoothstep(-.33,.51,grain+variation.g-.39);
     vec2 incline=vec2(p.x+p.z*.61,-p.y+p.z*.18);
-    vec3 rock=mix(tile(incline*.36,5.),tile(t*.31,4.),smoothstep(.47,.91,n.y));
+    // Broken basalt at the waterline, fine scree between the rocky headlands.
+    vec3 rock=mix(tile(incline*.36,p.y<2.4?62.:5.),tile(t*.31,4.),smoothstep(.47,.91,n.y));
     vec3 bed=mix(tile(t*.365,2.),tile(t*.26,3.),patchy*.81);
-    bed=mix(bed,tile(t*.39,9.),smoothstep(.39,.88,variation.b)*.72);
-    bed=mix(bed,tile(t*.43,7.)*vec3(.82,.81,.78),trail);
+    float highland=smoothstep(43.,108.,p.y)+smoothstep(220.,1110.,-p.z);
+    float duff=highland+grain>.63?67.:(soil.b>.31?68.:9.);
+    bed=mix(bed,tile(t*.39,duff),smoothstep(.29,.88,variation.b)*.72);
+    float mud=smoothstep(.13,.86,uStorm+grain*.52);
+    vec3 path=mix(tile(t*.43,7.)*vec3(.82,.81,.78),tile(t*.29,66.)*vec3(.73,.73,.71),mud);
+    bed=mix(bed,path,trail);
     vec3 sandColor=mix(tile(t*.19,0.),tile(mat2(.8,.6,-.6,.8)*t*.39,0.),.38)*vec3(1.27,1.28,1.29);
-    sandColor=mix(sandColor,tile(t*.49,6.),smoothstep(.39,.91,grain)*.52);
+    sandColor=mix(sandColor,tile(t*.49,soil.r>.78?6.:65.),smoothstep(.32,.91,grain)*.59);
     vec3 base=mix(mix(bed,sandColor,sand),rock,stone);
     base*=.85+.29*variation.b;
     float wet=1.-smoothstep(.07,.52,p.y+grain*.14+.04*sin(uNow*1.48));
@@ -50,6 +55,6 @@ void main(){
         }
         n=normalize(n);
     }
-    vec3 col=lit(p,n,base,ao,.08+.39*wet+.32*uStorm,0.);
+    vec3 col=lit(p,n,base,ao,.08+.39*wet+.32*uStorm+.18*mud*trail,0.);
     outColor=vec4(atmosphere(p,col),1.);
 }

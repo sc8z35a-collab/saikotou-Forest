@@ -26,11 +26,14 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         rows=[]
         for src in sorted(a.archives):
-            n=int(src.stem[-1])
+            n=6 if src.stem.startswith('追加テクスチャ') else int(src.stem[-1])
             with zipfile.ZipFile(src) as z:
-                files=sorted([f for f in z.infolist() if not f.is_dir() and
+                files=[f for f in z.infolist() if not f.is_dir() and
                     Path(f.filename).suffix.lower() in {'.jpg','.png','.jpeg','.webp'} and
-                    not f.filename.startswith('__MACOSX/')],key=lambda f:f.filename)
+                    not f.filename.startswith('__MACOSX/')]
+                # The additional archive is indexed by the supplied panel order.
+                if n!=6:
+                    files.sort(key=lambda f:f.filename)
                 total=sum(f.file_size for f in files)
                 ratio=.197 * min(1.,src.stat().st_size/total)
                 for i,f in enumerate(files):
@@ -45,5 +48,5 @@ def main():
         with (a.dest/'sizes.csv').open('w',newline='') as out:
             c=csv.writer(out,lineterminator='\n')
             c.writerow(['atlas','sha256_original','original_bytes','webp_bytes','quality'])
-            c.writerows(rows)
+            c.writerows(sorted(rows))
 if __name__=='__main__':main()

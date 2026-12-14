@@ -63,13 +63,29 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     glCheck("programs");
     mats.loadArray(files,"surf/%02d.webp",512,512,SurfaceCount);
     kit.loadArray(files,"kit/%d.webp",256,256,13,false);
-    normals.loadArray(files,"surf/n%d.webp",512,512,5);
+    normals.loadArray(files,"surf/n%d.webp",512,512,6);
     foliage.loadArray(files,"flora/%02d.webp",512,512,16+treeCount,false);
     skies.loadArray(files,"world/sky%d.webp",2048,512,4,false,false);
     glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_S,GL_REPEAT);
-    heights.load(Relief::width,Relief::height,GL_R16UI,GL_RED_INTEGER,GL_UNSIGNED_SHORT,map.land.elevation.data(),false);
+    constexpr int stride=2048,samples=Relief::width*Relief::height,rows=samples/stride;
+    heights.setup(GL_TEXTURE_2D,false);
+    glTexStorage2D(GL_TEXTURE_2D,1,GL_R16UI,stride,rows+1);
+    glTexSubImage2D(GL_TEXTURE_2D,0,0,0,stride,rows,GL_RED_INTEGER,GL_UNSIGNED_SHORT,map.land.elevation.data());
+    glTexSubImage2D(GL_TEXTURE_2D,0,0,rows,samples%stride,1,GL_RED_INTEGER,GL_UNSIGNED_SHORT,
+                    map.land.elevation.data()+rows*stride);
     soil.load(Relief::sw,Relief::sh,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,map.land.soilMap.data(),true,false,true);
-    ao.load(Relief::width,Relief::height,GL_R8,GL_RED,GL_UNSIGNED_BYTE,map.occlusion.data(),true,false,true);
+    GLint limit=0;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&limit);
+    if(limit>=Relief::height){
+        ao.load(Relief::width,Relief::height,GL_R8,GL_RED,GL_UNSIGNED_BYTE,map.occlusion.data(),true,false,true);
+    }else{
+        Bytes half(Relief::width*Relief::sh);
+        for(int y=0;y<Relief::sh;y++)for(int x=0;x<Relief::width;x++){
+            int i=y*2*Relief::width+x;
+            int j=min(y*2+1,Relief::height-1)*Relief::width+x;
+            half[y*Relief::width+x]=uint8_t((map.occlusion[i]+map.occlusion[j])/2);
+        }
+        ao.load(Relief::width,Relief::sh,GL_R8,GL_RED,GL_UNSIGNED_BYTE,half.data(),true,false,true);
+    }
     field(files,noise,"world/noise.bin");field(files,foam,"world/surf.bin");
     Bytes ambient(Interior::volume);
     for(size_t i=0;i<sites.size();i++){
@@ -100,7 +116,7 @@ void Renderer::create(const Storage& files,const Island& map,int q){
 }
 void Renderer::resize(int w,int h,float resolution){
     if(!w||!h)return;
-    width=w;height=h;scale=clamp(resolution,.43f,1.f);
+    width=w;height=h;scale=clamp(resolution,.20f,1.f);
     int x=int(w*scale+.5f),y=int(h*scale+.5f);
     if(scene.w!=x||scene.h!=y)scene.init(x,y);
 }
@@ -148,7 +164,7 @@ void Renderer::gatherGround(const Frame& f){
         int s=1<<lod,h=s*16;
         vec2 c(float(x+h),float(z+h));
         float r=length(pivot-c);
-        float trigger=lod==3?710.f:lod==2?250.f:98.f;
+        float trigger=(lod==3?710.f:lod==2?250.f:98.f)*mix(.64f,1.f,ramp(.53f,.95f,scale));
         if(lod>0 && r< trigger+h*.62f && alt<trigger*1.6f){
             for(int i:{0,h})for(int j:{0,h})add(x+i,z+j,lod-1);
             return;
@@ -165,7 +181,7 @@ void Renderer::collect(const Frame& f,bool depth){
     for(auto& row:draws)for(auto& d:row)d.clear();
     Frustum fr(depth?shadowVP:f.view.vp);
     vec3 eye=f.view.eye;
-    float q=quality==2?1.f:quality==1?.82f:.61f;
+    float q=quality==2?mix(.69f,1.f,ramp(.53f,.95f,scale)):quality==1?.78f:.58f;
     float farTree=f.aerial?4450.f:720.f*q;
     auto push=[&](const Prop& o){
         vec3 p=o.pos();

@@ -63,6 +63,17 @@ enum Surface {
     Pale = 58,
     Char = 59,
     Portrait = 60,
-    SurfaceCount
+    Mosaic = 61,
+    Basalt = 62,
+    SeaPlaster = 63,
+    GreyTimber = 64,
+    Shingle = 65,
+    Silt = 66,
+    Needles = 67,
+    Bracken = 68,
+    SurfaceCount,
+    SolidColor = 99,
+    Emission = 100
 };
+static_assert(SurfaceCount<=SolidColor);
 } // namespace isle

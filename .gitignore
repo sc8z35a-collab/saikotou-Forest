@@ -8,6 +8,10 @@ local.properties
 *.aab
 *.jks
 *.keystore
+*.pass
+*.p12
+*.pem
+*.key
 *.idsig
 *.log
 *.ppm
