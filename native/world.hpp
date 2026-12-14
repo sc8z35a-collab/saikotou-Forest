@@ -111,6 +111,6 @@ struct Island {
     void bakeAO();
 };
 Model makeNatural(Form type,int lod);
-Model makeGoods(Form type);
+Model makeGoods(Form type,int lod=0);
 Model makeShip();
 } // namespace isle

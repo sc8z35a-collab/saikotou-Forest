@@ -149,5 +149,10 @@ struct Frustum{
         for(const auto& p:eq)if(dot(p,vec4(center,1))<-r)return false;
         return true;
     }
+    bool box(vec3 center,vec3 halfSize)const{
+        for(const auto& p:eq)
+            if(dot(p,vec4(center,1))+dot(abs(vec3(p)),halfSize)<0)return false;
+        return true;
+    }
 };
 } // namespace isle

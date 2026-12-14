@@ -158,7 +158,6 @@ struct Tree {
         // Lower, old fronds hang beneath a spreading middle tier. New leaves
         // rise above it. Follow a curved rachis and fold each half downward.
         for(int j=0;j<25;j++){
-            if(lod&&j%3==1)continue;
             Random leaf(16893u+j*6329u);
             float t=j/24.f,a=2.39996f*j+leaf(-.2,.2);
             float len=leaf(5.05f,6.16f)*(1.f-.43f*square((t-.47f)*1.79f));

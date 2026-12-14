@@ -96,6 +96,22 @@ void Renderer::create(const Storage& files,const Island& map,int q){
         glTexImage3D(GL_TEXTURE_3D,0,GL_R8,Interior::width,Interior::height,Interior::depth,0,GL_RED,GL_UNSIGNED_BYTE,ambient.data());
     }
     patch.load(makeGrid(34,32,true));
+    // Cache the real relief range of each drawable patch, including the
+    // skirt. Only the elevations actually used on its grid can be extrema.
+    for(int lod=0;lod<4;++lod){
+        int step=1<<lod;
+        auto& range=altitude[lod];
+        range.resize(cellsX*cellsZ);
+        for(int z=0;z<cellsZ;z+=step)for(int x=0;x<cellsX;x+=step){
+            float low=1000.f,high=-1000.f;
+            int cx=x*32-Relief::cx,cz=z*32-Relief::cz;
+            for(int j=0;j<=32;j++)for(int i=0;i<=32;i++){
+                float y=map.land.vertex(cx+step*i,cz+step*j);
+                low=min(low,y);high=max(high,y);
+            }
+            range[z*cellsX+x]=vec2(low-1.45f*step,high);
+        }
+    }
     ocean.load(makeGrid(q==0?106:178,1,false,true));
     pond.load(makeGrid(20,1,false));
     ship.load(makeShip());
@@ -107,7 +123,10 @@ void Renderer::create(const Storage& files,const Island& map,int q){
                 Batch b;b.card(vec3(0,-.575f,0),vec3(0,22.425f,0),vec3(20,0,0),vec3(0,0,1),16+i,vec3(1.05f),.3f);
                 objects[2][i].leaf.load(b);
             }
-        }else if(i!=Ferry)objects[0][i].load(makeGoods(Form(i)));
+        }else if(i!=Ferry){
+            objects[0][i].load(makeGoods(Form(i)));
+            if(i==Berries)objects[1][i].load(makeGoods(Berries,1));
+        }
     }
     for(size_t i=0;i<map.houses.size();i++)homes[i].load(map.houses[i].geo);
     int pixels=q==2?2048:q==1?1536:768;
@@ -164,15 +183,16 @@ void Renderer::gatherGround(const Frame& f){
         int s=1<<lod,h=s*16;
         vec2 c(float(x+h),float(z+h));
         float r=length(pivot-c);
-        float trigger=(lod==3?710.f:lod==2?250.f:98.f)*mix(.64f,1.f,ramp(.53f,.95f,scale));
+        float trigger=(lod==3?585.f:lod==2?209.f:85.f)*mix(.62f,1.f,ramp(.53f,.95f,scale));
         if(lod>0 && r< trigger+h*.62f && alt<trigger*1.6f){
             for(int i:{0,h})for(int j:{0,h})add(x+i,z+j,lod-1);
             return;
         }
-        float y=world().land.at(c);
-        if(!fr.visible(lift(c,y),h*2.81f))return;
+        vec2 bounds=altitude[lod][((z+Relief::cz)/32)*cellsX+(x+Relief::cx)/32];
+        if(bounds.y<-5.f)return; // Water is fully opaque at this depth.
+        float halfY=(bounds.y-bounds.x)*.5f;
+        if(!fr.box(lift(c,bounds.x+halfY),vec3(h,halfY,h)))return;
         if(r>f.view.farZ+h*2.f)return;
-        if(y<-12&&s==1&&r>84)return;
         ground[lod].emplace_back(vec3(float(x),0,float(z)),0,vec3(float(s)));
     };
     for(int z=-1472;z<1472;z+=256)for(int x=-576;x<576;x+=256)add(x,z,3);
@@ -190,9 +210,15 @@ void Renderer::collect(const Frame& f,bool depth){
         if(!depth&&rr>square(farTree))return;
         if(type<treeCount){
             float scale=o.model.size.x;
-            if(!fr.visible(p+up*7.5f*scale,13.8f*scale))return;
-            level=rr<square(32*q)?0:rr<square(82.f*q)?1:2;
-            if(depth)level=min(level,1);
+            bool palm=type==Coconut;
+            float height=(palm?7.75f:type==Canopy?7.f:11.f)*o.model.size.y;
+            float radius=(palm?8.7f:10.7f)*scale;
+            if(!fr.box(p+up*height,vec3(radius,height+1.9f*scale,radius)))return;
+            float nearLimit=(palm?18.f:30.f)*q;
+            // Keep leaf axes for shadows. Sub-texel pinnae and bark ridges
+            // are only needed in the immediate vicinity.
+            if(depth)nearLimit=(palm?8.f:16.f)*q;
+            level=rr<square(nearLimit)?0:(depth||rr<square(82.f*q)?1:2);
             if(level==2){
                 Instance v=o.model;
                 vec2 d=plane(eye-p);
@@ -210,6 +236,8 @@ void Renderer::collect(const Frame& f,bool depth){
             if(depth&&rr>square(20.f*q)&&type>Young)return;
         }else{
             if(rr>square(52.f*q)||!fr.visible(p,1.8f))return;
+            if(depth&&rr>square(15.f*q)&&type!=WovenBed)return;
+            if(type==Berries&&rr>square(10.f*q))level=1;
             if(f.collected&&o.id>=0&&size_t(o.id)<f.collected->size()&&(*f.collected)[o.id]>f.elapsed)return;
         }
         draws[level][type].push_back(o.model);

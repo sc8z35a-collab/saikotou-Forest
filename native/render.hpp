@@ -49,6 +49,7 @@ struct Renderer{
     vector<Instance> draws[levels][FormCount];
     std::map<std::pair<int,int>,PlantPatch> plants;
     vector<Instance> ground[4];
+    vector<vec2> altitude[4];
     Program solid,leaves,shadow,shadowCut,terrain,sky,sea,finish,pack;
     GLuint empty=0;
     int serial=0;

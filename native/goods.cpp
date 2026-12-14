@@ -90,7 +90,7 @@ Model makeShip(){
     loop(out.solid,lift(wreck,.46f)+vec3(-4.1f,0,-2.18f),{.41,0,0},{0,-.07,.41},.114f,RedPaint,{1.53,.52,.29},32,true);
     return out;
 }
-Model makeGoods(Form type){
+Model makeGoods(Form type,int lod){
     Model m;auto& b=m.solid;Random rnd(type+673);
     switch(type){
     case Nut:
@@ -102,7 +102,12 @@ Model makeGoods(Form type){
         for(int i=0;i<13;i++){
             vec3 p=ray(i*2.4f,rnd(-.11,.15),rnd(.18,.54));
             b.rod({0,-.21f,0},p,.016,.008,Beam,vec3(.67),4);
-            for(int j=0;j<5;j++)b.ellipsoid(p+rnd.jitter(.057),vec3(rnd(.025,.046)),RedPaint,{1.54,.43,.34},6,4);
+            for(int j=0;j<5;j++){
+                float radius=rnd(.025,.046);
+                vec3 center=p+rnd.jitter(.057);
+                if(!lod)b.ellipsoid(center,vec3(radius),RedPaint,{1.54,.43,.34},6,4);
+                else if(!j)b.ellipsoid(p,vec3(.071),RedPaint,{1.54,.43,.34},4,3);
+            }
         }
         break;
     case Kindling:
