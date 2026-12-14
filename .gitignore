@@ -1,0 +1,15 @@
+.build/
+.gradle/
+.idea/
+**/build/
+**/.cxx/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+*.idsig
+*.log
+*.ppm
+*.tmp
+__pycache__/
