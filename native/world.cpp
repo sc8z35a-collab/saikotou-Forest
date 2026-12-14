@@ -1,0 +1,202 @@
+#include "world.hpp"
+
+namespace isle {
+void Island::build(const Storage& files){
+    land.load(files);
+    cells.clear();cells.resize(cellsX*cellsZ);
+    items.clear();itemCount=0;
+    for(size_t i=0;i<houses.size();i++){
+        auto& h=houses[i];
+        h=Building{};h.site=sites[i];
+        h.base=land.at(h.site.center);
+        construct(h);
+    }
+    grow();
+    for(int z=0;z<cellsZ;++z)for(int x=0;x<cellsX;++x){
+        Cell& c=cells[z*cellsX+x];
+        if(c.props.empty())continue;
+        c.center={float(x*cellSize-Relief::cx)+cellSize*.5f,(c.low+c.high)*.5f+9,float(z*cellSize-Relief::cz)+cellSize*.5f};
+        c.radius=sqrt(square(.5f*(c.high-c.low)+19)+square(cellSize*.7072f+10));
+    }
+    bakeAO();
+}
+float Island::ground(vec2 p,float before,float step)const{
+    float best=land.at(p);
+    for(auto& house:houses){
+        if(!house.near(p))continue;
+        for(auto& f:house.floors)if(f.contains(p,.035f)){
+            float y=f.y(p);
+            if(y<=before+step&&y>best)best=y;
+        }
+    }
+    around(p,6,[&](const Prop& o){
+        if(o.type<Rock||o.type>Shale||o.radius<=0)return;
+        vec2 q=rotate2(p-plane(o.pos()),-o.model.origin.w);
+        vec3 size=vec3(o.model.size);
+        float k=square(q.x/size.x)+square(q.y/size.z);
+        float y=o.pos().y+size.y*sqrt(max(0.f,1.f-k));
+        if(k<1.0f&&y<=before+step)best=max(best,y);
+    });
+    return best;
+}
+bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam)const{
+    if(cam&&land.at(p)>bottom-r)return true;
+    for(const auto& house:houses){
+        if(!house.near(p))continue;
+        for(auto& w:house.walls)if((!cam||w.camera)&&w.intersects(p,bottom,h,r))return true;
+        for(auto& f:house.floors)if(f.contains(p,.01f)){
+            float y=f.y(p);
+            if(y>bottom+(cam?.04f:jumpStep+.04f)&&y<bottom+h+.12f)return true;
+        }
+    }
+    bool hits=false;
+    around(p,7,[&](const Prop& o){
+        if(hits||o.radius<=0)return;
+        vec3 pos=o.pos();
+        vec2 d=p-plane(pos);
+        if(dot(d,d)>square(o.radius+r))return;
+        if(o.type<=Coconut)hits=bottom+h>pos.y&&bottom<pos.y+9*o.model.size.y;
+        else if(o.type==Log){
+            vec2 v=rotate2(d,-o.model.origin.w);
+            hits=bottom<pos.y+.41f*o.model.size.y&&bottom+h>pos.y-.24f&&abs(v.x)<r+2.4f*o.model.size.x&&abs(v.y)<r+.27f*o.model.size.z;
+        }else if(o.type>=Rock&&o.type<=Shale){
+            vec2 v=rotate2(d,-o.model.origin.w);
+            vec3 s=vec3(o.model.size);
+            float h2=max(0.f,bottom-pos.y+(cam?0.f:jumpStep));
+            hits=square(v.x/(s.x+r))+square(v.y/(s.z+r))+square(h2/s.y)<.99f&&bottom+h>pos.y-s.y*.53f;
+        }
+    });
+    return hits;
+}
+vec3 Island::camera(vec3 pivot,vec3 target,float r)const{
+    vec3 d=target-pivot;
+    int steps=1+int(length(d)/.095f);
+    for(int i=1;i<=steps;++i){
+        vec3 p=pivot+d*(float(i)/steps);
+        if(blocked(plane(p),p.y-r,r*2,r,true))return pivot+d*(max(0.f,float(i)-1.4f)/steps);
+    }
+    return target;
+}
+void Island::grow(){
+    // Candidate coordinates are jittered inside independent grid cells. Hashing the
+    // cell index keeps the forest deterministic across Android and desktop builds.
+    int totals[FormCount]={};
+    auto open=[&](vec2 p){
+        for(const auto& h:houses){
+            vec2 d=abs(p-h.site.center);
+            if(d.x<(h.site.villa?17.f:12.4f)&&d.y<(h.site.villa?15.f:12.4f))return false;
+        }
+        return length(p-strand)>8.f&&length(p-wreck)>6.f;
+    };
+    for(int k=0;k<3;++k){
+        float spacing=k==0?4.95f:k==1?4.1f:3.5f;
+        for(float z=-1430;z<1430;z+=spacing)for(float x=-531;x<532;x+=spacing){
+            Random rnd(uint32_t((z+1500)*8)*1140071481U+uint32_t((x+600)*8)*31U+k*32661U);
+            vec2 p=vec2(x,z)+vec2(rnd(.12,.88),rnd(.12,.88))*spacing;
+            float y=land.at(p);if(y<-6.5f||!open(p))continue;
+            vec4 m=land.soil(p);
+            float slope=land.normal(p).y;
+            float pine=ramp(36,115,y)*.76f+ramp(-300,-1160,p.y)*.61f;
+            if(k==0){
+                if(rnd()>m.z*1.28f||y<1.85f||m.y>.61f)continue;
+                float scale=rnd(.63f,1.29f);
+                Form type=Form(rnd.index(3));
+                if(rnd()<pine)type=rnd()>.48?Spruce:Fir;
+                else if(y<14&&rnd()<.43)type=Coconut;
+                if(m.y>.12f)scale*=.75f;
+                float radius=type==Banyan?.54f:type==Coconut?.24f:.36f;
+                plant(type,lift(p,y-.18f),rnd(0,tau),vec3(scale),rnd(.73,1.14),radius*scale);
+                totals[type]++;
+                if(type==Coconut&&rnd()<.41f){
+                    vec2 q=p+plane(lateral(rnd(0,tau)))*rnd(1,3.2);
+                    if(land.at(q)>0&&open(q))item(Nut,land.point(q,.13f),rnd(0,tau));
+                }
+            }else if(k==1){
+                float coastal=ramp(6,-1,y)*(.93f-m.x*.76f);
+                float rugged=ramp(.92f,.45f,slope);
+                float chance=(.048f+.27f*rugged+.63f*coastal)*(1-ramp(.1,.78,m.y));
+                if(rnd()>chance||land.spring(p)>=0)continue;
+                float scale=rnd(.34f,1.4f)*(1.f+2.1f*coastal+1.36f*rugged);
+                if(y<.25f&&y>-1.5f&&m.x>.74f)scale*=.62f;
+                if(y<-3.3f)scale*=1.6f;
+                vec3 size(scale,rnd(.45f,1.14f)*scale,rnd(.7f,1.38f)*scale);
+                Form t=Form(Rock+rnd.index(3));
+                plant(t,lift(p,y-.24f*size.y),rnd(0,tau),size,rnd(.72,1.13),max(size.x,size.z));
+                totals[t]++;
+            }else{
+                if(y<.33f||slope<.73f)continue;
+                if(rnd()<m.z*.61f){
+                    Form type=rnd()<.11f?Young:(rnd()<.48f?Thorn:Fan);
+                    float s=rnd(.55,1.41);
+                    plant(type,lift(p,y-.05f),rnd(0,tau),vec3(s),rnd(.72,1.16));totals[type]++;
+                    if(type==Thorn&&rnd()<.079f)item(Berries,lift(p,y+.72f*s),rnd(0,tau),1.12f);
+                }else if(rnd()<.022f&&m.y<.36f&&y<2.5f){
+                    float scale=rnd(.63f,1.08f);
+                    plant(Log,lift(p,y+.11f),rnd(0,tau),vec3(scale),rnd(.79,1.13),2.55f*scale);
+                }else if(rnd()<.035f&&m.y<.84f&&land.spring(p)<0){
+                    Form type=y<1.2f&&rnd()>.4f?Shellfish:rnd()<.42f?Kindling:rnd()<.56f?Flint:Fungus;
+                    item(type,lift(p,y+.038f),rnd(0,tau),rnd(.89,1.28));
+                }
+            }
+        }
+    }
+    for(auto v:{vec2(26,1246.9f),vec2(17,1220),vec2(32,1235),vec2(15,1208.4f)})
+        item(Nut,land.point(v,.14f),1.1f);
+    for(int i=0;i<3;i++){
+        item(Kindling,land.point({23.f+i*1.8f,1245.7f-3*i},.04f),1.32f*i);
+        item(Flint,land.point({26.6f-2.1f*i,1243.9f-4*i},.08f),.82f*i);
+    }
+    item(Flask,land.point({29.5f,1252.2f},.07f),.73f);
+    logMessage("Forest %d trees, %d boulders, %d reusable item slots",totals[0]+totals[1]+totals[2]+totals[3]+totals[4]+totals[5],totals[6]+totals[7]+totals[8],itemCount);
+}
+void Island::detail(PlantPatch& patch,int x,int z)const{
+    patch.x=x;patch.z=z;patch.props.clear();
+    Random rnd(uint32_t(x)*16987U+uint32_t(z)*45893U);
+    for(int i=0;i<182;i++){
+        vec2 p=vec2(x,z)*12.f+vec2(rnd(0,12),rnd(0,12));
+        float y=land.at(p);if(y<-.45f||land.depth(p)>.012f)continue;
+        vec4 m=land.soil(p);
+        float amount=m.z;
+        for(const auto& h:houses){
+            vec2 d=abs(p-h.site.center);
+            float side=max(d.x-(h.site.villa?15.6f:10.1f),d.y-(h.site.villa?12.4f:9.8f));
+            if(side<.55f)amount=0;
+            else if(side<8.f&&m.y<.7f)amount=max(amount,ramp(0,4,side)*.83f);
+        }
+        float s=rnd(.47f,1.24f),shade=rnd(.7f,1.13f);
+        float k=rnd();
+        Form type=Tuft;
+        if(k<.086f){
+            type=Form(Rock+rnd.index(3));s*=rnd(.025f,.17f);shade*=1.06f;
+        }else if(k<.144f&&y>.4f){
+            type=rnd()<.43f?Branch:LeafFall;s*=rnd(.48,1.32);
+        }else{
+            if(y<1.02f||rnd()>(amount*.94f+.035f)*(1-ramp(.50,.88,m.y)))continue;
+            type=k<.29f?Fan:k<.51f?Weed:k<.63f?Rush:k<.68f?Dry:Tuft;
+            if(type==Fan)s*=.62f;
+            if(m.y>.4f)s*=.58f;
+            if(i%2==0&&type==Tuft)s*=.64f;
+        }
+        vec3 loc=lift(p,y+(type<Thorn?-.02f:type>=Branch?.02f:-.055f));
+        vec3 size=vec3(s);
+        if(type<Thorn)size.y*=.69f;
+        patch.props.push_back({Instance(loc,rnd(0,tau),size,shade),0,type,-1});
+    }
+}
+void Island::bakeAO(){
+    constexpr int w=Relief::width,h=Relief::height;
+    occlusion.assign(w*h,255);
+    for(auto& c:cells)for(auto& prop:c.props){
+        if(prop.type>Shale)continue;
+        vec2 p=plane(prop.pos())+vec2(Relief::cx,Relief::cz);
+        bool tree=prop.type<=Coconut;
+        float r=tree?prop.model.size.x*5.7f:prop.radius*1.72f;
+        int n=int(r)+1;
+        for(int j=max(0,int(p.y)-n);j<=min(h-1,int(p.y)+n);j++)for(int i=max(0,int(p.x)-n);i<=min(w-1,int(p.x)+n);i++){
+            float d2=dot(p-vec2(i,j),p-vec2(i,j))/square(r);if(d2>1)continue;
+            float f=(tree?.205f:.54f)*square(1-d2)+(tree?.28f:.14f)*sat(1-9*d2);
+            uint8_t& v=occlusion[j*w+i];v=uint8_t(max(65.f,v*(1-f)));
+        }
+    }
+}
+} // namespace isle
