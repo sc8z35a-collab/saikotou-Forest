@@ -38,10 +38,10 @@ tools/build-android.sh
 apk=distribution/Saikotou-Forest.apk
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
 "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 "$apk"
-python3 tools/check_apk.py "$apk"
+python3 tools/check_apk.py "$apk" --ndk "$ANDROID_NDK_HOME"
 ```
 
-`check_apk.py` は両 ABI の ELF64 ヘッダー、16 KB ページ境界、非圧縮のネイティブライブラリ、ファイルの重複、CRC、ゲーム用アセットの内容を確認します。ローカルの `assets/` と比較するので、配布 APK と同じ版のソースで実行してください。
+`check_apk.py` は両 ABI の ELF64 ヘッダー、16 KB ページ境界、非圧縮のネイティブライブラリ、ファイルの重複、CRC、ゲーム用アセットの内容を確認します。`--ndk` を指定すると Android 8.0（API 26）のシステムライブラリに必要な関数があるか、Activity のネイティブメソッドに対応する JNI 関数があるかも検査します。配布 APK と同じ版のソースで実行してください。
 
 ## ゲームの自動テスト
 
