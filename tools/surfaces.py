@@ -43,7 +43,7 @@ def build(folder,originals):
             file=folder/(value+'_Diffuse.jpg')
             crop=[]
         run(['magick',str(file),*crop,'-strip','-resize','512x512!','-quality','88',str(dst/f'{i:02}.webp')],check=True)
-    out+=['    SurfaceCount','};','} // namespace isle','']
+    out+=['    Portrait = 60,','    SurfaceCount','};','} // namespace isle','']
     (root/'native'/'surfaces.hpp').write_text('\n'.join(out))
     for i,key in enumerate(['coast_sand_01','forest_ground_04','mossy_rock','bark_bluegum','rock_face_03']):
         run(['magick',str(folder/(key+'_nor_gl.jpg')),'-strip','-resize','512x512!','-quality','91',str(dst/f'n{i}.webp')],check=True)

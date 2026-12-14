@@ -62,6 +62,7 @@ enum Surface {
     Split = 57,
     Pale = 58,
     Char = 59,
+    Portrait = 60,
     SurfaceCount
 };
 } // namespace isle
