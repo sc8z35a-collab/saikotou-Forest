@@ -19,6 +19,13 @@ struct Frame{
     const vector<float>* collected=nullptr;
     float elapsed=0;
     vec4 trace[12]{};
+    struct Pack {
+        float open=0;
+        float status[5]={};
+        int stock[8]={};
+        bool canLight=false,nearHeat=false,withBottle=false;
+        vec2 stick{-1,-1},axis{0};
+    } pack;
 };
 struct Renderer{
     static constexpr int levels=3;
@@ -31,7 +38,7 @@ struct Renderer{
     mat4 shadowVP{1};
     vec3 shadowCenter{0};
     Target scene,shade;
-    Texture mats,normals,foliage,skies,heights,soil,ao,noise,foam;
+    Texture mats,normals,foliage,skies,heights,soil,ao,noise,foam,kit;
     GpuBatch patch,ocean,pond;
     GpuModel hero,effects,ship;
     GpuModel objects[levels][FormCount];
@@ -39,7 +46,7 @@ struct Renderer{
     vector<Instance> draws[levels][FormCount];
     std::map<std::pair<int,int>,PlantPatch> plants;
     vector<Instance> ground[4];
-    Program solid,leaves,shadow,shadowCut,terrain,sky,sea,finish;
+    Program solid,leaves,shadow,shadowCut,terrain,sky,sea,finish,pack;
     GLuint empty=0;
     int serial=0;
     void create(const Storage& files,const Island& map,int q=2);

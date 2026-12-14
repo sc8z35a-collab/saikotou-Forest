@@ -113,8 +113,8 @@ struct View {
     vec3 eye{0,0,0}, aim{0,0,-1}, front{0,0,-1}, right{1,0,0}, top{0,1,0};
     float fov=60,aspect=2,nearZ=.055f,farZ=1480.f,roll=0;
     mat4 vp{1},invVP{1},v{1};
-    void set(vec3 from,vec3 to,float deg,float a,float tilt=0,float far=1480.f){
-        eye=from;aim=to;fov=deg;aspect=a;roll=tilt;farZ=far;
+    void set(vec3 from,vec3 to,float deg,float a,float tilt=0,float farClip=1480.f){
+        eye=from;aim=to;fov=deg;aspect=a;roll=tilt;farZ=farClip;
         front=safe(aim-eye);
         right=safe(cross(front,up),vec3(1,0,0));
         top=cross(right,front);

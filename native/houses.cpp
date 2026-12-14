@@ -203,7 +203,7 @@ struct Builder {
         float depth=plaster?.39f:.19f;
         vec3 axis=side?vec3(0,0,1):vec3(1,0,0);
         vec3 normal=side?vec3(base.x>0?1.f:-1.f,0,0):vec3(0,0,base.z>0?1.f:-1.f);
-        float gap=panel==2?min(2.75f,width-.29f):min(1.95f,width-.69f);
+        float gap=panel==2?min(exterior?2.75f:3.62f,width-.29f):min(1.95f,width-.69f);
         float sill=panel==1?.96f:0.f,head=panel==2?2.91f:2.64f;
         int outer=plaster?(random()>.73?Spall:Plaster):(variant==1?OldWood:variant==2?Planks:Board);
         vec3 tone=plaster?chalk:vec3(.96,.96,.83);

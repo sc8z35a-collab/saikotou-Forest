@@ -58,8 +58,10 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     sky.create(files,"screen.vert","sky.frag");
     sea.create(files,"sea.vert","sea.frag");
     finish.create(files,"screen.vert","post.frag");
+    pack.create(files,"screen.vert","pack.frag");
     glCheck("programs");
     mats.loadArray(files,"surf/%02d.webp",512,512,SurfaceCount);
+    kit.loadArray(files,"kit/%d.webp",256,256,8,false);
     normals.loadArray(files,"surf/n%d.webp",512,512,5);
     foliage.loadArray(files,"flora/%02d.webp",512,512,16+treeCount,false);
     skies.loadArray(files,"world/sky%d.webp",2048,512,4,false,false);
@@ -94,9 +96,9 @@ void Renderer::resize(int w,int h,float resolution){
     if(scene.w!=x||scene.h!=y)scene.init(x,y);
 }
 void Renderer::destroy(){
-    for(auto p:{&solid,&leaves,&shadow,&shadowCut,&terrain,&sky,&sea,&finish})p->destroy();
+    for(auto p:{&solid,&leaves,&shadow,&shadowCut,&terrain,&sky,&sea,&finish,&pack})p->destroy();
     scene.destroy();shade.destroy();
-    for(auto p:{&mats,&normals,&foliage,&skies,&heights,&soil,&ao,&noise,&foam})p->destroy();
+    for(auto p:{&mats,&normals,&foliage,&skies,&heights,&soil,&ao,&noise,&foam,&kit})p->destroy();
     for(auto& row:objects)for(auto& ob:row)ob.destroy();
     for(auto& h:homes)h.destroy();
     patch.destroy();ocean.destroy();pond.destroy();
@@ -283,6 +285,17 @@ void Renderer::render(const Frame& f){
     vec3 sunPt=v.screen(v.eye+light.sun*100.f);
     finish.set("uSunScreen",vec3(sunPt.x,1.f-sunPt.y,ramp(0,94,sunPt.z)*light.day*(1.f-f.storm)));
     flat();
+    const auto& ui=f.pack;
+    if(ui.open>.006f||ui.stick.x>=0){
+        glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+        pack.use();kit.bind(12);pack.set("uKit",12);pack.set("uTiles",0);
+        pack.set("uAspect",v.aspect);pack.set("uOpen",ui.open);pack.set("uPx",1.f/height);
+        pack.set("uStick",ui.stick);pack.set("uAxis",ui.axis);
+        pack.set("uFlags",vec3(ui.canLight,ui.nearHeat,ui.withBottle));
+        for(int i=0;i<5;i++)pack.set("uStatus["+std::to_string(i)+"]",ui.status[i]);
+        for(int i=0;i<8;i++)pack.set("uStock["+std::to_string(i)+"]",ui.stock[i]);
+        flat();glDisable(GL_BLEND);
+    }
     glCheck("frame");
 }
 } // namespace isle

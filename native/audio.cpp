@@ -1,0 +1,140 @@
+#include "audio.hpp"
+
+namespace isle {
+void Mixer::play(Sound s){
+    unsigned h=in.load(std::memory_order_relaxed);
+    if(h-out.load(std::memory_order_acquire)<commands.size()){
+        commands[h%commands.size()]=s;
+        in.store(h+1,std::memory_order_release);
+    }
+}
+void Mixer::dispatch(Sound s){
+    auto& v=voices[next++%voices.size()];
+    v={s,0.f,1.f+noise()*.103f,noise()*.31f,0};
+}
+void Mixer::update(const Simulation& s){
+    float y=s.player().y;
+    float outside=s.inCover?.42f:1.f;
+    float dist=1.f-ramp(1.3f,15.f,y);
+    float t=s.intro;
+    float shore=t<5.72f?.34f:t<11.2f?1.23f:dist;
+    float forest=1.f-.78f*dist;
+    auto& f=s.frame;
+    surf.store(shore*outside,std::memory_order_relaxed);
+    woods.store(forest*outside,std::memory_order_relaxed);
+    rain.store(ramp(.39f,.9f,s.storm)*(.53f+.47f*outside),std::memory_order_relaxed);
+    wind.store(.22f+s.storm*.68f+(f.aerial?.53f:0.f),std::memory_order_relaxed);
+    fire.store((1.f-ramp(1,9,length(s.player()-vec3(f.fire))))*f.fire.w,std::memory_order_relaxed);
+    float tired=ramp(.32f,.043f,s.save.vitals.stamina);
+    breath.store(.29f*ramp(3,6,s.speed)+tired*.53f+f.distress*.32f+ramp(14.f,19.f,t)*ramp(24,20,t)*.79f,std::memory_order_relaxed);
+    distress.store(max(f.distress,tired*.39f),std::memory_order_relaxed);
+    night.store(1.f-ramp(-.06f,.16f,sin((f.hour-6)*tau/24)),std::memory_order_relaxed);
+    local.store(s.inWater?1.f:0.f,std::memory_order_relaxed);
+}
+void Mixer::mix(float* samples,int count){
+    unsigned head=in.load(std::memory_order_acquire);
+    unsigned tail=out.load(std::memory_order_relaxed);
+    while(head!=tail)dispatch(commands[tail++%commands.size()]);
+    out.store(tail,std::memory_order_release);
+    Env target={surf.load(),woods.load(),rain.load(),fire.load(),breath.load(),distress.load(),local.load(),night.load(),wind.load()};
+    float k=min(.12f,count*dt*3.2f);
+    low(env.surf,target.surf,k);low(env.woods,target.woods,k);low(env.rain,target.rain,k);low(env.wind,target.wind,k);
+    low(env.fire,target.fire,k);low(env.breath,target.breath,k);low(env.distress,target.distress,k);
+    low(env.night,target.night,k);low(env.local,target.local,k);
+    for(int i=0;i<count;i++){
+        master=min(1.f,master+dt*.77f);time+=dt;
+        if(time>256.f)time-=256.f;
+        float left=0,right=0;
+        float swell=.54f+.246f*sin(time*1.09f+.78f*sin(time*.27f))+.106f*sin(time*2.13f)+.114f*sin(time*.41f);
+        float breathMod=.5f+.5f*sin(time*3.47f+.54f*sin(time*.82f));
+        float windMod=.65f+.175f*sin(time*.74f)+.074f*sin(time*1.66f);
+        float rough=noise();
+        spark-=dt;
+        if(spark<=0){
+            spark=.009f+.119f*square(noise());crackle=env.fire*(.05f+.113f*noise());
+        }
+        crackle*=.981f;
+        for(int channel=0;channel<2;channel++){
+            float n=noise();
+            float* v=filtered[channel];
+            float rumble=low(v[0],n+.64f*rough,.009f);
+            float middle=low(v[1],n,.052f);
+            float upper=low(v[2],n,.46f);
+            float sea=env.surf*((.45f+.394f*swell)*rumble+(.049f+.18f*swell)*middle+.088f*upper*swell*swell);
+            float breeze=env.wind*windMod*(rumble*.53f+(middle-rumble)*.098f);
+            float leaves=env.woods*windMod*(middle*.062f+upper*.015f);
+            float rainNoise=env.rain*(.143f*middle+.074f*upper+.039f*n);
+            float air=env.breath*breathMod*breathMod*(.091f*upper+.22f*middle);
+            float pops=env.fire*(.21f*rumble+.074f*middle)+crackle*n;
+            float total=sea+breeze+leaves+rainNoise+air+pops;
+            total+=env.local*(.096f*upper+.16f*middle)*(.6f+.4f*sin(time*3.91f));
+            if(channel)right=total;else left=total;
+        }
+        if(env.distress>.065f){
+            float phase=fract(time*1.34f);
+            float pulse=exp(-phase*31.f)+.56f*exp(-abs(phase-.22f)*56.f);
+            float beat=sin(tau*phase*52.f)*.20f*pulse*env.distress;
+            left+=beat;right+=beat;
+        }
+        birdAt-=dt;birdTime+=dt;
+        if(birdAt<=0.f){
+            birdAt=1.7f+5.4f*square(noise());birdTime=0;birdPitch=1.f+.24f*noise();birdPan=.83f*noise();
+            call=env.surf>.76f&&noise()>.03f?1:0;
+        }
+        if(birdTime<1.74f){
+            float p=birdTime*birdPitch;
+            float chirp=0;
+            if(call==0){
+                float t=fract(p*4.91f);
+                float envelope=square(max(0.f,sin(4.72f*t)))*exp(-1.32f*p);
+                chirp=sin((2380.f+490.f*t-5.f*floor(p*4.91f))*tau*t/4.91f)*envelope*.045f*(.23f+env.woods);
+            }else{
+                float t=fract(p*1.23f);
+                float wave=sin(47.f*t);
+                float phase=tau*672.f*t+sin(4.f*t)*164.f+.74f*wave;
+                chirp=(sin(phase)+.45f*sin(phase*2.03f))*.031f*square(max(0.f,sin(t*3.92f)))*exp(-.99f*p)*env.surf;
+            }
+            chirp*=(1.f-env.night)*(1.f-env.rain);
+            left+=chirp*(1-birdPan);right+=chirp*(1+birdPan);
+        }
+        float cricket=env.night*env.woods*.010f*max(0.f,sin(13.f*time))*max(0.f,sin(76.f*time))*sin(25134.f*time);
+        left+=cricket;right+=cricket*.67f;
+        for(auto& v:voices){
+            if(v.age>=.971f)continue;
+            float t=v.age;
+            v.age+=dt*v.pitch;
+            float hit=min(1.f,t*470.f)*exp(-t*22.f);
+            float rasp=min(1.f,t*81.f)*exp(-t*12.f);
+            float a=0;
+            switch(v.sound){
+            case StepSand:case StepDirt:case StepPlank:case StepWater:case Landing:{
+                float wet=v.sound==StepWater;
+                float wood=v.sound==StepPlank;
+                float leaf=v.sound==StepDirt;
+                a=(sin(tau*t*(89.f-36.f*t))*.125f+filtered[0][1]*.48f)*hit;
+                a+=rough*(.082f+.15f*leaf+.18f*wet)*rasp*(.76f+.23f*sin(t*148.f));
+                if(wet)a+=sin(tau*t*(635.f+1250.f*t))*.059f*rasp;
+                if(wood)a+=sin(tau*t*176.f)*.135f*hit+sin(tau*t*362.f)*.055f*rasp;
+                if(v.sound==Landing)a*=1.52f;
+                break;
+            }
+            case Satchel:case Take:
+                a=filtered[0][2]*.33f*rasp;
+                if(v.sound==Satchel)a+=rough*(.058f+.025f*sin(t*1401.f))*exp(-square((t-.16f)/.12f));
+                break;
+            case Drink:case Chew:{
+                float u=fract(t*4.9f);
+                a=(v.sound==Drink?sin(u*tau*(59.f+51.f*u))*.093f:rough*.15f)*exp(-u*7)*min(1.f,u*42.f)*exp(-t*2.36f);
+                break;
+            }
+            case Match:a=rough*.17f*hit+filtered[0][1]*.43f*exp(-square((t-.16f)/.15f));break;
+            case Chime:a=sin(t*4523.f)*.056f*rasp+rough*hit*.074f;break;
+            case Exhale:a=filtered[0][1]*.22f*exp(-square((t-.178f)/.163f));break;
+            }
+            left+=a*(1-v.panning);right+=a*(1+v.panning);
+        }
+        samples[i*2]=clamp(left*master,-.89f,.89f);
+        samples[i*2+1]=clamp(right*master,-.89f,.89f);
+    }
+}
+} // namespace isle
