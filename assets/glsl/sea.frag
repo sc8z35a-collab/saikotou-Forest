@@ -5,6 +5,8 @@ in float vWave;
 flat in float vLake;
 out vec4 outColor;
 uniform sampler2D uWaves;
+uniform vec4 uRipples[6];
+uniform vec3 uHero;
 // RELIEF
 // Offshore the perspective mesh is sparse. Resolve the intertidal zone at
 // terrain resolution instead of interpolating it across the ocean triangles.
@@ -37,6 +39,21 @@ void main(){
        *(1.-smoothstep(45.,178.,d));
     g=mix(g,g*.32+eddy*.33+longWave.rg*.101,distant);
     g*=1.-.76*smoothstep(1500.,5500.,d);
+    float wake=0.;
+    if(distance(p.xz,uHero.xz)<10.&&d<21.){
+        for(int i=0;i<6;i++){
+            vec4 r=uRipples[i];
+            if(r.w<=0.)continue;
+            vec2 delta=p.xz-r.xy;
+            float dist=length(delta);
+            float swept=(1.-r.w)*2.42*r.z+.092;
+            float offset=dist-swept;
+            float pulse=exp(-28.*offset*offset)*r.w*r.w*r.z;
+            float phase=offset*32.+flow.r*1.3;
+            g+=delta/max(.03,dist)*(.42*cos(phase)*pulse);
+            wake+=pulse*(.65+.32*sin(phase));
+        }
+    }
     vec3 n=normalize(vec3(-g.x*scale,1.,-g.y*scale));
     vec3 r=reflect(-eye,n);
     float noV=clamp(dot(n,eye),0.,1.);
@@ -64,6 +81,7 @@ void main(){
     spray+=.39*smoothstep(.54,.87,.52+eddy.x*.89+longWave.g*.39)*
            smoothstep(.63,1.42,dep)*(1.-smoothstep(1.61,3.41,dep));
     foam=mix(foam,spray,smoothstep(105.,520.,d))*(1.-vLake);
+    foam=clamp(foam+.71*wake*smoothstep(.28,.66,a.b),0.,1.);
     color=mix(color,vec3(.91,.955,.95)*mix(.21,1.,uDay),foam);
     color*=mix(.62,1.,shadow);
     float alpha=mix(.19,.99,1.-exp(-1.46*dep))+f*.48+foam;

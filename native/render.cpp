@@ -58,6 +58,8 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     terrain.create(files,"ground.vert","ground.frag");
     sky.create(files,"screen.vert","sky.frag");
     sea.create(files,"sea.vert","sea.frag");
+    rain.create(files,"rain.vert","rain.frag");
+    haze.create(files,"haze.vert","haze.frag");
     finish.create(files,"screen.vert","post.frag");
     pack.create(files,"screen.vert","pack.frag");
     glCheck("programs");
@@ -140,7 +142,7 @@ void Renderer::resize(int w,int h,float resolution){
     if(scene.w!=x||scene.h!=y)scene.init(x,y);
 }
 void Renderer::destroy(){
-    for(auto p:{&solid,&leaves,&shadow,&shadowCut,&terrain,&sky,&sea,&finish,&pack})p->destroy();
+    for(auto p:{&solid,&leaves,&shadow,&shadowCut,&terrain,&sky,&sea,&finish,&pack,&rain,&haze})p->destroy();
     scene.destroy();shade.destroy();
     for(auto p:{&mats,&normals,&foliage,&skies,&heights,&soil,&ao,&noise,&foam,&kit})p->destroy();
     for(auto& row:objects)for(auto& ob:row)ob.destroy();
@@ -283,6 +285,37 @@ void Renderer::drawWorld(const Frame& f,bool depth,bool alpha){
     for(int l=0;l<levels;l++)for(int t=0;t<FormCount;++t)
         if(!draws[l][t].empty())part(objects[l][t]).draw(stats,draws[l][t]);
 }
+void Renderer::atmosphere(const Frame& f){
+    bool smoke=f.fire.w>0&&length(f.view.eye-vec3(f.fire))<42.f;
+    float drops=ramp(.28f,1.f,f.storm);
+    if(!smoke&&drops<=0)return;
+    // Transparent particles read the opaque geometry and the water surface
+    // in the depth buffer. A closed wall blocks the rain automatically.
+    glDepthMask(GL_FALSE);
+    glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
+    glBindVertexArray(empty);
+    if(smoke){
+        send(haze,f);
+        haze.set("uRight",f.view.right);
+        glDrawArraysInstanced(GL_TRIANGLES,0,6,16);
+        stats.draws++;stats.triangles+=32;
+    }
+    if(f.storm>.32f&&!f.aerial){
+        send(rain,f);
+        rain.set("uRight",f.view.right);
+        rain.set("uPixel",2.f*tan(radians(f.view.fov)*.5f)/scene.h);
+        rain.set("uCount",f.shelterCount);
+        for(int i=0;i<f.shelterCount;i++){
+            auto& mask=f.shelterMask[i];
+            rain.set("uRoof["+std::to_string(i)+"]",mask.center);
+            rain.set("uAxes["+std::to_string(i)+"]",mask.axes);
+        }
+        int count=int(drops*(quality==2?5880:2850));
+        glDrawArraysInstanced(GL_TRIANGLES,0,6,count);
+        stats.draws++;stats.triangles+=count*2;
+    }
+    glDepthMask(GL_TRUE);
+}
 void Renderer::render(const Frame& f){
     if(!scene.fbo)return;
     stats={};serial++;
@@ -335,6 +368,7 @@ void Renderer::render(const Frame& f){
     glDepthFunc(GL_LESS);
     glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
     send(sea,f);
+    for(int i=0;i<6;i++)sea.set("uRipples["+std::to_string(i)+"]",f.ripples[i]);
     vec2 p=plane(v.eye);
     float a=f.aerial?10.f:1.f;
     ocean.draw(stats,Instance(lift(floor(p*.5f)*2.f),0,vec3(a),0.f));
@@ -342,6 +376,7 @@ void Renderer::render(const Frame& f){
         vec3 pos=lift(springs[i],world().land.levels[i]);
         if(length(pos-v.eye)<500.f&&Frustum(v.vp).visible(pos,10))pond.draw(stats,Instance(pos,0,vec3(7.12f,1.f,5.23f),1.f));
     }
+    atmosphere(f);
     glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,width,height);
     finish.use();scene.color.bind(10);scene.depth.bind(11);
     finish.set("uScene",10);finish.set("uSceneDepth",11);finish.set("uNoise",7);finish.set("uNow",f.time);
@@ -351,7 +386,7 @@ void Renderer::render(const Frame& f){
     finish.set("uRight",v.right*(t*v.aspect));finish.set("uTop",v.top*t);
     float focus=(f.aerial||!quality)?0.f:f.cinema*length(v.aim-v.eye);
     finish.set("uLens",vec3(f.aerial?1.f:0.f,focus,f.cinema));
-    finish.set("uQuality",quality);finish.set("uStorm",f.inside?0.f:f.storm);
+    finish.set("uQuality",quality);
     finish.set("uStatus",vec4(f.fade,f.wet,f.cold,f.distress));
     finish.set("uLetter",.069f*f.cinema);
     vec3 sunPt=v.screen(v.eye+light.sun*100.f);

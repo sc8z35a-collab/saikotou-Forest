@@ -56,7 +56,7 @@ struct Simulation {
     float lean=0,airborne=0;
     vec2 lastPoint{0};
     int shoulder=1;
-    int ringIndex=0,previousStep=-1;
+    int ringIndex=0,previousStep=-1,rippleIndex=0;
     Finger stick,look;
     vec2 moveAxis{0};
     int soundIndex=0;

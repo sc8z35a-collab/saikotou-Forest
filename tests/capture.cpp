@@ -60,6 +60,12 @@ int main(int argc,char** argv) try {
             require(sim.buildFire(),"Fire test");sim.grabbing=0;
         }
         if(name=="rain"){place({10,1214},.18,-.061,0);sim.storm=.922;}
+        if(name=="window"){place({14,1196.9f},3.10f,-.072f,1.38f);sim.storm=.98f;}
+        if(name=="downpour"){place({221,883.8f},2.91,-.14,4.46);sim.storm=.98;}
+        if(name=="swim"||name=="wade"){
+            place(name=="swim"?vec2(23.f,1274.f):vec2(23.f,1257.f),3.06f,-.28f,.0f);
+            sim.moveAxis={0,-.75f};sim.advance(.84f);sim.advance(.77f);
+        }
         if(name=="shelter"||name=="hutrains"||name=="shelterkit"){
             place(strand,0,-.09f,0);
             sim.save.stock[Wood]=7;sim.save.fronds=4;

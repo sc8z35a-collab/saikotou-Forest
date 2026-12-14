@@ -19,6 +19,11 @@ struct Frame{
     const vector<float>* collected=nullptr;
     float elapsed=0;
     vec4 trace[12]{};
+    vec4 ripples[6]{};
+    // The nearby building and up to six player-built lean-tos.
+    struct ShelterMask {vec4 center;vec4 axes;};
+    ShelterMask shelterMask[7]{};
+    int shelterCount=0;
     struct Pack {
         float open=0;
         float status[5]={};
@@ -50,7 +55,7 @@ struct Renderer{
     std::map<std::pair<int,int>,PlantPatch> plants;
     vector<Instance> ground[4];
     vector<vec2> altitude[4];
-    Program solid,leaves,shadow,shadowCut,terrain,sky,sea,finish,pack;
+    Program solid,leaves,shadow,shadowCut,terrain,sky,sea,finish,pack,rain,haze;
     GLuint empty=0;
     int serial=0;
     void create(const Storage& files,const Island& map,int q=2);
@@ -60,6 +65,7 @@ struct Renderer{
     void send(Program& p,const Frame& frame,bool depth=false);
     void collect(const Frame& frame,bool shadowPass);
     void gatherGround(const Frame& frame);
+    void atmosphere(const Frame& frame);
     void drawWorld(const Frame& frame,bool depth,bool alpha);
     void flat(){glBindVertexArray(empty);glDrawArrays(GL_TRIANGLES,0,3);stats.draws++;}
 };

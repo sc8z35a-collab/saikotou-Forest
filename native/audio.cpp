@@ -23,10 +23,11 @@ void Mixer::update(const Simulation& s){
     surf.store(shore*outside,std::memory_order_relaxed);
     woods.store(forest*outside,std::memory_order_relaxed);
     rain.store(ramp(.39f,.9f,s.storm)*(.53f+.47f*outside),std::memory_order_relaxed);
-    wind.store(.22f+s.storm*.68f+(f.aerial?.53f:0.f),std::memory_order_relaxed);
+    wind.store((.22f+s.storm*.68f+(f.aerial?.53f:0.f))*outside,std::memory_order_relaxed);
     fire.store((1.f-ramp(1,9,length(s.player()-vec3(f.fire))))*f.fire.w,std::memory_order_relaxed);
     float tired=ramp(.32f,.043f,s.save.vitals.stamina);
-    breath.store(.29f*ramp(3,6,s.speed)+tired*.53f+f.distress*.32f+ramp(14.f,19.f,t)*ramp(24,20,t)*.79f,std::memory_order_relaxed);
+    float waking=ramp(14.f,19.f,t)*ramp(24,20,t+s.save.elapsed);
+    breath.store(.29f*ramp(3,6,s.speed)+tired*.53f+f.distress*.32f+waking*.79f,std::memory_order_relaxed);
     distress.store(max(f.distress,tired*.39f),std::memory_order_relaxed);
     night.store(1.f-ramp(-.06f,.16f,sin((f.hour-6)*tau/24)),std::memory_order_relaxed);
     local.store(s.inWater?1.f:0.f,std::memory_order_relaxed);

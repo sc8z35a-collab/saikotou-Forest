@@ -43,6 +43,8 @@ void Simulation::restart(bool initial){
     overlay=initial?0.f:1.f;
     clearTouches();
     for(auto& m:frame.trace)m=vec4(0);
+    for(auto& m:frame.ripples)m=vec4(0);
+    ringIndex=rippleIndex=0;previousStep=-1;
     climate(0);
 }
 void Simulation::clearTouches(){
@@ -339,13 +341,17 @@ void Simulation::walkStep(float dt){
     if(phase!=previousStep&&speed>.48f&&(swim||contact)){
         bool waterStep=water>player().y-.048f;
         vec3 pt=player()+lateral(s.heading)*(.099f*(phase?1:-1))+forward(s.heading)*.14f;
-        if(!waterStep&&!inCover&&pt.y<2.3f){
+        if(waterStep){
+            if(swim)pt+=lateral(s.heading)*(.26f*(phase?1:-1))+forward(s.heading)*.39f;
+            frame.ripples[rippleIndex++%6]=vec4(pt.x,pt.z,swim?1.f:.62f,1.f);
+        }else if(!inCover&&pt.y<2.3f){
             frame.trace[ringIndex++%12]=vec4(pt.x,pt.z,s.heading,1.f);
         }
         event(waterStep?StepWater:inCover?StepPlank:pt.y<2.22f?StepSand:StepDirt);
     }
     previousStep=phase;
     for(auto& mark:frame.trace)mark.w=max(0.f,mark.w-dt*.091f);
+    for(auto& age:frame.ripples)age.w=max(0.f,age.w-dt*.525f);
     float base=s.position.y+(swim?.112f:0.f);
     camBase=approach(camBase,base,!contact?16.f:10.f,dt);
     camFov=approach(camFov,(inCover?64.f:57.f)+ramp(3.5,6.4,speed)*4.28f,3.71f,dt);
@@ -527,8 +533,23 @@ void Simulation::dynamicProps(){
     auto& b=details.solid;
     b.clear();details.leaf.clear();
     frame.fire=vec4(0,-99,0,0);
+    frame.shelterCount=0;
+    vec3 eye=frame.view.eye;
+    // Clip physical rain under eaves. A window still shows the rain outside.
+    if(frame.storm>.32f)for(const auto& h:world().houses){
+        if(length(h.site.center-plane(eye))>45.f)continue;
+        const Rect& r=h.roof.front();
+        vec3 c=(r.lo+r.hi)*.5f;
+        vec2 d=plane(r.hi-r.lo)*.5f;
+        frame.shelterMask[frame.shelterCount++]={{c.x,r.hi.y,c.z,0.f},{1.f,0.f,d.x+.29f,d.y+.22f}};
+        break;
+    }
     for(auto& hut:save.huts){
         if(!hut.built||dist2(hut.center,frame.view.eye)>square(167.f))continue;
+        if(frame.storm>.32f&&dist2(eye,hut.center)<square(33.f)){
+            vec3 p=hut.center+up*2.58f;
+            frame.shelterMask[frame.shelterCount++]={vec4(p,.16f),{cos(hut.yaw),sin(hut.yaw),2.14f,1.88f}};
+        }
         mat3 orientation=mat3(rotate(mat4(1),-hut.yaw,up));
         b.append(shelterProto.solid,hut.center,orientation);
         details.leaf.append(shelterProto.leaf,hut.center,orientation);
@@ -547,7 +568,7 @@ void Simulation::dynamicProps(){
         for(int i=0;i<14;i++){
             float t=clock*5.73f+i*1.93f;
             vec3 p=c.place+ray(i*2.4f,.08f,.17f*abs(sin(float(i))));
-            vec3 q=p+vec3(.078f*sin(t),(.44f+.17f*cos(t*1.11f))*power,.057f*cos(t));
+            vec3 q=p+vec3(.078f*sin(t),(.24f+.13f*cos(t*1.11f))*power,.057f*cos(t));
             b.rod(p,q,.115,.005,Emission,{1.38,.48f+.24f*sin(t),.053},5);
             b.rod(p,mix(p,q,.52f),.123,.024,Emission,{1.45f,.99f,.37f},5);
             float f=fract(clock*.651f+i*.639f);

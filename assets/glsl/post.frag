@@ -5,7 +5,7 @@ uniform vec2 uPixel,uDepth;
 uniform vec3 uSunScreen;
 uniform vec4 uStatus;
 uniform vec3 uEye,uFront,uRight,uTop,uLens;
-uniform float uNow,uStorm,uLetter;
+uniform float uNow,uLetter;
 uniform int uQuality;
 float sat(float f){return clamp(f,0.,1.);}
 float luma(vec3 c){return dot(c,vec3(.239,.64,.121));}
@@ -109,11 +109,6 @@ void main(){
             p+=ray;
         }
         c+=vec3(.065,.058,.044)*rays/9.*uSunScreen.z*exp(-5.9*dot(uv-sun,uv-sun));
-    }
-    if(uStorm>.32){
-        vec2 q=vec2(uv.x-uv.y*.109,uv.y)*vec2(4.1,.36)+time*vec2(.08,.93);
-        float drops=smoothstep(.86,.99,texture(uNoise,q).r)+.51*smoothstep(.86,.99,texture(uNoise,q*1.68+time*.42).g);
-        c+=vec3(.51,.56,.61)*drops*(uStorm-.31)*.48;
     }
     c=mix(c,vec3(luma(c)),.073);
     c=(c-.417)*1.047+.417;
