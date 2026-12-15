@@ -98,18 +98,8 @@ Model makeGoods(Form type,int lod){
         b.ellipsoid({0,.05,0},{.143,.136,.14},Canvas,{1.15,1.1,.54},9,6);
         for(int j=0;j<3;j++)b.ellipsoid({(j-1)*.031f,.138,.08f},{.016,.015,.023},Char,vec3(.48),6,3);
         break;
-    case Berries:
-        for(int i=0;i<13;i++){
-            vec3 p=ray(i*2.4f,rnd(-.11,.15),rnd(.18,.54));
-            b.rod({0,-.21f,0},p,.016,.008,Beam,vec3(.67),4);
-            for(int j=0;j<5;j++){
-                float radius=rnd(.025,.046);
-                vec3 center=p+rnd.jitter(.057);
-                if(!lod)b.ellipsoid(center,vec3(radius),RedPaint,{1.54,.43,.34},6,4);
-                else if(!j)b.ellipsoid(p,vec3(.071),RedPaint,{1.54,.43,.34},4,3);
-            }
-        }
-        break;
+    case Berries:case Fungus:case WoodCone:case Acorns:case DriftRoot:case BrackenFan:
+        return makeUnderstory(type,lod);
     case Kindling:
         for(int i=0;i<8;i++)b.rod({rnd(-.22,-.44),rnd(0,.055),rnd(-.156,.166)},
             {rnd(.24,.49),rnd(0,.125),rnd(-.18,.19)},rnd(.019,.05),.024,i%3?Bark:Beam,vec3(.97),6,true);
@@ -132,14 +122,6 @@ Model makeGoods(Form type,int lod){
     case Flint:
         for(int i=0;i<5;i++)
             b.ellipsoid(ray(i*2.4f,.006f,rnd(.051,.173)),{rnd(.087,.147),.083,.096},i%2?Crag:Granite,vec3(1.11),6,4);
-        break;
-    case Fungus:
-        for(int i=0;i<5;i++){
-            vec3 p=ray(2.4f*i,0,rnd(.06,.22));
-            float h=rnd(.102,.198);
-            b.rod(p,p+up*h,.029,.019,Pale,vec3(.93),7,true);
-            b.ellipsoid(p+up*h,{.091,.053,.091},Floor,{1.24,.84,.43},10,5);
-        }
         break;
     case Flask:
         b.ellipsoid({0,.142,0},{.102,.146,.064},OldPaint,{.76,1.11,1.13},12,8);

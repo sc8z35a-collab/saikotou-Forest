@@ -1,6 +1,7 @@
 #pragma once
 #include "world.hpp"
 #include "graphics.hpp"
+#include "vehicle.hpp"
 #include <map>
 namespace isle {
 struct Lighting{
@@ -12,6 +13,10 @@ struct Frame{
     View view;
     float time=0,hour=9,storm=.07f,fade=0,wet=0,cold=0,distress=0,cinema=0;
     bool inside=false,aerial=false;
+    bool showCars=false;
+    int hiddenVessel=-1; // offline probes omit the subject itself
+    vec4 headlamp{0},beam{0};
+    std::array<CarPose,cars.size()> vehicles{};
     vec3 player{0,-100,0};
     vec4 fire{0,-100,0,0},lamp{0,-100,0,0};
     const Model* actor=nullptr;
@@ -20,9 +25,10 @@ struct Frame{
     float elapsed=0;
     vec4 trace[12]{};
     vec4 ripples[6]{};
-    // The nearby building and up to six player-built lean-tos.
+    // Shelter the staggered decks, nearby buildings and six lean-tos.
+    static constexpr int maxRoofs=18;
     struct ShelterMask {vec4 center;vec4 axes;};
-    ShelterMask shelterMask[7]{};
+    ShelterMask shelterMask[maxRoofs]{};
     int shelterCount=0;
     struct Pack {
         float open=0;
@@ -46,11 +52,28 @@ struct Renderer{
     Target scene,shade;
     Texture mats,normals,foliage,skies,heights,soil,ao,noise,foam,kit;
     Texture visibility[sites.size()];
-    vec3 roomStart{0};
+    vec3 roomStart{0},roomScale{1};
+    int interiorVessel=-1;
+    struct VesselBatches {
+        GpuBatch outside,cabin,glass;
+        Texture light;
+        void destroy(){outside.destroy();cabin.destroy();glass.destroy();light.destroy();}
+    } vessels[4];
+    Program finishCoat;
+    Texture maritimeProbe;
+    void drawVessels(const Frame& frame,bool depth,bool glass);
     GpuBatch patch,ocean,pond;
     GpuModel hero,effects,ship;
     GpuModel objects[levels][FormCount];
-    GpuModel homes[sites.size()];
+    GpuModel homes[sites.size()],ruins[2];
+    struct CarBatches {
+        GpuBatch coach,windows,wheel,lamps,driver,helm;
+        vec3 pivot{0};
+        void destroy(){coach.destroy();windows.destroy();wheel.destroy();lamps.destroy();driver.destroy();helm.destroy();}
+    } motors[cars.size()][2];
+    Program enamel,carDepth;
+    Texture detail,conceptDetails,probe;
+    void drawCars(const Frame& frame,bool depth,bool glass);
     vector<Instance> draws[levels][FormCount];
     std::map<std::pair<int,int>,PlantPatch> plants;
     vector<Instance> ground[4];

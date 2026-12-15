@@ -17,11 +17,56 @@ struct Builder {
     explicit Builder(Island& m,Building& h):map(m),house(h),b(h.geo.solid),green(h.geo.leaf),
         zero(lift(h.site.center,h.base+(h.site.villa?.30f:1.38f))),
         random(27004+h.site.variant*127),variant(h.site.variant){}
+    // The sheets contain several boards. Pick ONE strip and orient its grain
+    // along the longest axis of the actual piece, including sloping rafters.
+    void timber(vec3 center,vec3 x,vec3 y,vec3 z,int material,vec3 color){
+        if(length(y)>length(x)&&length(y)>length(z))std::swap(y,x);
+        if(length(z)>length(x))std::swap(z,x);
+        if(dot(cross(x,y),z)<0)z=-z;
+        float len=length(x),h=length(y),w=length(z);
+        vec3 axis=x/len,ay=y/h,az=z/w;
+        Random wood(mixbits(uint32_t(int(round(300*center.x))))^
+                    mixbits(uint32_t(int(round(2000+500*center.y))))^
+                    mixbits(uint32_t(int(round(300*center.z)))));
+        bool indoor=material==Sawn||material==Floor;
+        int grain=indoor?Sawn:Cedar;
+        int strips=indoor?4:8;
+        float row=(wood.index(strips)+.5f)/strips;
+        float span=clamp(len*.28f,.16f,1.f);
+        float offset=wood(.5f*span,1-.5f*span);
+        float flip=wood.index(2)?1.f:-1.f;
+        size_t start=b.vertices.size();
+        b.boxAxes(zero+center,x,y,z,grain,color);
+        for(size_t k=start;k<b.vertices.size();k++){
+            Vertex& a=b.vertices[k];
+            vec3 d=a.p-(zero+center);
+            float u=dot(d,axis)/len;
+            float across=dot(d,ay)/h;
+            if(abs(dot(a.n,axis))>.9f)u=.08f*dot(d,az)/w;
+            if(abs(dot(a.n,ay))>.9f)across=dot(d,az)/w;
+            // Inset both edges for bilinear and trilinear filtering.
+            a.uv.x=offset+u*span*flip*.982f;
+            a.uv.y=row+across*(indoor?.80f:.69f)/strips;
+        }
+    }
     void box(vec3 pos,vec3 size,int s,vec3 c=vec3(1.f),float tile=1.8f,float a=0){
-        b.box(zero+pos,size,s,c,tile,a,{random(0,.33),random(0,.56)});
+        vec2 phase(random(0,.33),random(0,.56));
+        if(s==Beam||s==Pier||s==Cedar||s==Sawn||s==Faded||s==GreyTimber||s==Board||
+           ((s==Floor||s==OldWood)&&min(max(size.x,size.y),max(size.y,size.z))<.32f)){
+            timber(pos,lateral(a)*size.x,up*size.y,-forward(a)*size.z,s,c);
+            return;
+        }
+        if(s==Herringbone||s==Pavers){
+            // Continuous flooring through doorways and round the stair opening.
+            phase=(plane(pos)-plane(size)*.5f)/tile;
+        }
+        b.box(zero+pos,size,s,c,tile,a,phase);
     }
     void beam(vec3 a,vec3 d,float w,float h,int s,vec3 c=vec3(1)){
-        b.beam(zero+a,zero+d,w,h,s,c);
+        if(s==Beam||s==Pier||s==Faded||s==Floor){
+            vec3 x=d-a,z=safe(cross(x,up)),y=safe(cross(z,x));
+            timber((a+d)*.5f,x,y*w,z*h,s,c);
+        }else b.beam(zero+a,zero+d,w,h,s,c);
     }
     void rod(vec3 a,vec3 d,float w,float r,int s,vec3 c=vec3(1),int n=6){
         b.rod(zero+a,zero+d,w,r,s,c,n,true);
@@ -157,7 +202,7 @@ struct Builder {
     }
     void balustrade(vec3 a,vec3 d,bool metal){
         int pieces=int(ceil(length(d-a)/2.27f));
-        int s=metal?Metal:Pier;
+        int s=metal?Patina:Pier;
         float side=metal?.063f:.129f;
         for(int i=0;i<=pieces;i++){
             vec3 q=mix(a,d,float(i)/pieces);
@@ -205,24 +250,54 @@ struct Builder {
         vec3 normal=side?vec3(base.x>0?1.f:-1.f,0,0):vec3(0,0,base.z>0?1.f:-1.f);
         float gap=panel==2?min(exterior?2.75f:3.62f,width-.29f):min(1.95f,width-.69f);
         float sill=panel==1?.96f:0.f,head=panel==2?2.91f:2.64f;
-        int outer=plaster?(random()>.73?Spall:Plaster):(variant==1?OldWood:variant==2?Planks:Board);
-        if(plaster&&variant==1&&outer==Spall)outer=SeaPlaster;
-        if(!plaster&&variant==3)outer=GreyTimber;
-        vec3 tone=plaster?chalk:vec3(.96,.96,.83);
+        int outer=variant?Plaster:Lime;
+        // One weathered wall in each upstairs room. Its motif is not tiled.
+        bool paper=plaster&&!exterior&&panel==0&&side&&base.z<0&&base.y>0;
+        if(paper)outer=TornPaper;
+        if(plaster&&!exterior&&variant&&panel==0&&base.z>0)outer=SeaPlaster;
+        vec3 tone=plaster?vec3(1.03f,.986f,.896f):vec3(.99f,.962f,.893f);
+        float course=height/round(height/.247f);
         auto piece=[&](float x,float y,float w,float h){
             if(w<.02f||h<.015f)return;
             vec3 pos=base+axis*x+up*y;
             vec3 size=axis*w+up*h+abs(normal)*depth;
             obstacle(pos,size);
-            box(pos,size,outer,tone,plaster?3.52f:2.66f);
-            if(!plaster){
-                int n=max(1,int(round(h/.245f)));
-                for(int j=0;j<n;j++){
-                    vec3 q=pos+up*((j+.5f)*h/n-.5f*h)+normal*(.51f*depth);
-                    float tint=random(.77,1.12);
-                    int s=random()<.18?(variant==0?GreyTimber:Faded):outer;
-                    if(random()<.036f&&exterior)s=Char;
-                    box(q,axis*(w-.009f)+up*(h/n-.014f)+abs(normal)*.047f,s,tone*tint,random(1.87,3.24));
+            if(plaster){
+                size-=axis*.013f;
+                size_t first=b.vertices.size();
+                b.box(zero+pos,size,outer,tone,3.9f);
+                // Project both sides from the same wall origin. Lintels, jambs
+                // and the surfaces below windows meet at identical texels.
+                for(size_t i=first;i<b.vertices.size();++i){
+                    auto& v=b.vertices[i];
+                    if(abs(dot(v.n,normal))<.9f)continue;
+                    vec3 delta=v.p-zero-base;
+                    v.uv.x=paper?.5f+.98f*dot(delta,axis)/width:dot(v.p-zero,axis)/5.47f+.41f;
+                    v.uv.y=.013f+.973f*(1-dot(delta,up)/height);
+                }
+                return;
+            }
+            // The dark core is inset behind the narrow physical joints. There
+            // is no second patterned wall fighting with the clapboards.
+            b.box(zero+pos,axis*(w-.003f)+up*h+abs(normal)*.083f,SolidColor,vec3(.17,.135,.102));
+            for(int j=0;j<int(round(height/course));j++){
+                float low=max(y-h*.5f,course*j), high=min(y+h*.5f,course*(j+1));
+                if(high-low<.006f)continue;
+                vec3 q=base+axis*x+up*((low+high)*.5f);
+                int count=max(1,int(ceil(w/4.07f)));
+                float brightness=random(.935f,1.045f);
+                for(int l=0;l<count;l++){
+                    vec3 center=q+axis*(w*((l+.5f)/count-.5f));
+                    // Two weathered faces, separated only by the wall thickness.
+                    for(int sideSign:{-1,1}){
+                        vec3 fascia=center+normal*(.079f*sideSign);
+                        int grain=sideSign>0&&exterior?Cedar:Sawn;
+                        vec3 c=grain==Cedar?tone*brightness:vec3(.942f,.968f,.963f)*brightness;
+                        if(variant==1)c*=vec3(.91f,.98f,1.016f);
+                        if(variant==2)c*=vec3(1.07f,1.056f,1.065f);
+                        if(variant==3)c*=vec3(.827f,.879f,.909f);
+                        timber(fascia,axis*(w/count-.006f),up*(high-low-.004f),normal*.078f,grain,c);
+                    }
                 }
             }
         };
@@ -244,7 +319,7 @@ struct Builder {
                         if(random()>.77f)continue;
                         float rot=k*random(-.26,.08);
                         vec3 m=q+axis*(k*(gap*.5f+.421f));
-                        box(m,axis*.714f+up*1.59f+abs(normal)*.091f,plaster?OldPaint:Door,old,1.44f,rot);
+                        box(m,axis*.714f+up*1.59f+abs(normal)*.091f,plaster?IvoryPaint:OldPaint,old,1.63f,rot);
                         obstacle(m+normal*.021f,axis*.756f+up*1.59f+abs(normal)*.301f);
                         for(int j=0;j<8;j++){
                             if(random()<.16f)continue;
@@ -260,7 +335,7 @@ struct Builder {
     }
     void roof(float halfX,float front,float rear,float eave,float liftY,bool villa){
         float centerZ=(front+rear)*.5f;
-        int mats=villa?Cotto:variant==3?Slate:Tin;
+        int mats=villa?Cotto:variant==3?Slate:Zinc;
         float step=villa?1.67f:1.35f;
         int count=int(ceil(halfX*2/step));
         step=2*halfX/count;
@@ -273,13 +348,13 @@ struct Builder {
                 for(int j=0;j<4;j++){
                     if(i>0&&i<count-1&&j>0&&j<3&&random()<(villa?.097:.042))continue;
                     vec3 top=center+axis*(j*.25f)+n*(.028f*(4-j));
-                    vec3 across=vec3(step*.508f,0,0);
+                    vec3 across=vec3(step*.500f,0,0);
                     vec3 down=axis*.258f;
                     vec3 tint=villa?vec3(.96,.86,.76):vec3(.94,.87,.78);
-                    tint*=random(.79f,1.04f);
-                    int s=(!villa&&random()>.78f)?Rust:mats;
-                    b.quad(zero+top+down-across,zero+top+down+across,zero+top+across,zero+top-across,s,tint,{.95f,1.16f},{0,0},n);
-                    b.quad(zero+top-across-n*.028f,zero+top+across-n*.028f,zero+top+across+down-n*.028f,zero+top+down-across-n*.028f,Beam,old*.69f,{1.16,1.59},{0,0},-n);
+                    tint*=random(.913f,1.03f);
+                    int s=mats;
+                    b.quad(zero+top+down-across,zero+top+down+across,zero+top+across,zero+top-across,s,tint,{1.f,villa?1.5f:.98f},{0,villa?j*1.5f:.01f},n);
+                    b.quad(zero+top-across-n*.028f,zero+top+across-n*.028f,zero+top+across+down-n*.028f,zero+top+down-across-n*.028f,Sawn,old*.78f,{1.f,1.f},{0,0},-n);
                     if(villa){
                         for(int q=0;q<6;q++){
                             vec3 p=top+vec3(step*(q/6.f-.5f),0,0);
@@ -328,7 +403,7 @@ struct Builder {
         for(int j=0;j<13;j++){
             float z=4.99f+j*.238f;
             for(float x:{-6.575f,-2.188f,2.188f,6.575f})
-                box({x,.022f,z},{4.35,.057,.227},random()>.8f?GreyTimber:Board,vec3(random(.77,1.09)),2.52f);
+                box({x,.022f,z},{4.35,.057,.227},Cedar,vec3(random(.85f,.99f)),2.52f);
         }
         stairs(0,7.99f,11.52f,3.12f,.035f,-1.4f,8,false);
         for(float s:{-1.f,1.f}){
@@ -345,9 +420,9 @@ struct Builder {
             float x=i*1.06f;
             vec3 a(x,3.788f,4.48f),q(x,3.08f,8.53f);
             beam(a-up*.05f,q-up*.05f,.133f,.11f,Beam,old);
-            vec3 d(0.535f,0,0);
+            vec3 d(.53f,0,0);
             b.quad(zero+q-d+up*.089f,zero+q+d+up*.089f,zero+a+d+up*.089f,zero+a-d+up*.089f,
-                   i%5?Tin:Rust,vec3(.91,.82,.78),{1,1.82});
+                   Zinc,vec3(.91,.84,.79),{1,1.02});
             if(i%3==1||i==-6)hanging(q,1.36f);
         }
         for(int i=-2;i<=2;i++){
@@ -397,7 +472,7 @@ struct Builder {
         vec3 origin(x,y+1.87f,z);
         for(float side:{-1.f,1.f}){
             vec3 pillar(x+width*side*.5f,y,z);
-            box(pillar+up*.945f,{.53,1.91,.561},Plaster,chalk,2.12);
+            box(pillar+up*.945f,{.53,1.91,.561},Ashlar,chalk,1.72f);
             for(auto h:{.12f,.32f,1.69f,1.828f}){
                 box(pillar+up*h,{.661f,h<.29f?.236f:.132f,.689f},Carve,chalk,.91f);
             }
@@ -413,23 +488,23 @@ struct Builder {
             b.quad(zero+p+depth,zero+q+depth,zero+q-depth,zero+p-depth,Stone,old,{.26,.33});
             for(float side:{-1.f,1.f}){
                 vec3 dz=zero+depth*side;
-                b.quad(p+dz,q+dz,n+dz,m+dz,i==9?Carve:Arch,chalk*random(.83,1.06),{.36,.24});
+                b.quad(p+dz,q+dz,n+dz,m+dz,i==9?Carve:Sandstone,chalk*random(.94f,1.04f),{.36,.24},{float(i%5)*.157f,.33f});
                 vec3 o=dz-depth*side*.12f;
-                b.quad(m+o,n+o,{o.x+n.x,o.y+y+4.09f,o.z+z},{o.x+m.x,o.y+y+4.09f,o.z+z},Plaster,chalk,{.15,.49},{.36f,0});
+                b.quad(m+o,n+o,{o.x+n.x,o.y+y+4.09f,o.z+z},{o.x+m.x,o.y+y+4.09f,o.z+z},Lime,chalk,{(n.x-m.x)/4.f,.49f},{m.x/4.f,.26f});
             }
         }
     }
     void mansion(){
         constexpr float floorH=4.16f;
-        deck({0,0,0},{27.88f,20.94f},.83f,variant?Mosaic:Tile,vec3(.87,.82,.74),2.46f);
+        deck({0,0,0},{27.88f,20.94f},.83f,variant?Pavers:Tile,vec3(.87,.82,.74),1.88f);
         // Remains of a tiled walkway underneath the arched loggia.
-        if(!variant)b.box(zero+vec3(0,.002f,8.15f),{27.14f,.021f,2.47f},Mosaic,
-                          vec3(.73,.71,.64),1.24f);
+        if(!variant)b.box(zero+vec3(0,.002f,8.15f),{27.14f,.021f,2.47f},Pavers,
+                          vec3(.82,.80,.77),1.58f);
         room({0,4.08,0},{27.87,8.64,20.88});
         // Upper landing has a real opening down to the full-width return stair.
-        for(float side:{-1.f,1.f})deck({side*7.833f,floorH,0},{12.19f,20.94f},.245f,Parquet,old,2.3f);
-        deck({0,floorH,-7.5025f},{3.48f,5.935f},.245f,Parquet,old,2.22f);
-        deck({0,floorH,6.96f},{3.48f,7.02f},.245f,Parquet,old,2.22f);
+        for(float side:{-1.f,1.f})deck({side*7.833f,floorH,0},{12.19f,20.94f},.245f,Herringbone,vec3(.93f),1.86f);
+        deck({0,floorH,-7.5025f},{3.48f,5.935f},.245f,Herringbone,vec3(.93f),1.86f);
+        deck({0,floorH,6.96f},{3.48f,7.02f},.245f,Herringbone,vec3(.93f),1.86f);
         stairs(0,-4.56f,3.46f,3.51f,floorH,0,23,true);
         for(float s:{-1.f,1.f}){
             balustrade({s*1.8f,floorH,-4.45f},{s*1.8f,floorH,3.55f},true);
@@ -478,7 +553,7 @@ struct Builder {
             }
         }
         roof(14.61,11.15,-11.16,8.18,3.19,true);
-        box({-9.28,10.11,-3.15},{1.29,4.06,1.14},Brick,old);
+        box({-9.28,10.11,-3.15},{1.29,4.06,1.14},Brickwork,old,1.68f);
         box({-9.28,12.1,-3.15},{1.57,.23,1.48},Plaster,chalk);
         for(float x:{-11.6f,-9.3f,8.2f,10.65f,12.71f}){
             foliage({x,-.16f,10.75f},1.61f);

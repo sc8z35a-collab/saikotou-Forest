@@ -8,12 +8,28 @@ from subprocess import run
 import tempfile
 import zipfile
 
+def pack_id(path):
+    # Keep indices 1..6 stable for legacy sheets and saved project files.
+    if path.stem.startswith('追加テクスチャ'):
+        return 6
+    if path.stem.startswith(('城の廃墟専用タイル','keeptex')):
+        return 8
+    if path.stem.startswith(('懸け橋の廃墟','bridge')):
+        return 9
+    number=int(path.stem[-1])
+    return number if number<6 else number+1
+
 def sheets(archive, group):
     """Keep the extra panels in their supplied order. Earlier sets use filenames."""
     files=[f for f in archive.infolist() if not f.is_dir() and
            Path(f.filename).suffix.lower() in {'.jpg','.png','.jpeg','.webp'} and
            not f.filename.startswith('__MACOSX/')]
-    if group!=6:
+    if group==9:
+        # Exclude reference views. Only three sheets in this pack are tiles.
+        if len(files)!=8:
+            raise ValueError('Unexpected bridge pack')
+        files=files[2:5]
+    if group<6 or group==7:
         files.sort(key=lambda f:f.filename)
     if not files:
         raise ValueError('No material images in group '+str(group))
@@ -37,7 +53,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         rows=[]
         for src in sorted(a.archives):
-            n=6 if src.stem.startswith('追加テクスチャ') else int(src.stem[-1])
+            n=pack_id(src)
             with zipfile.ZipFile(src) as z:
                 files=sheets(z,n)
                 total=sum(f.file_size for f in files)

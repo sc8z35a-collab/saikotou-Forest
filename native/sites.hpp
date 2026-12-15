@@ -38,6 +38,17 @@ inline constexpr std::array<PalmSite,20> palms {{
     {{-271,652}, -1.12f, .93f, .93f, 1.f},
     {{-260,655}, .84f, 1.03f, .87f, 1.16f},
 }};
+// Outer headland and the axis of the tidal ravine. Forward at the keep
+// entrance is due south, the viaduct runs north/south.
+inline constexpr vec2 headland(-169,1323),ravine(246,1088);
+inline constexpr float keepFloor=24.08f,bridgeTop=22.6f;
+// The yacht origin is at its stern, +Z points out to sea. The launch
+// origins are on their landing skids, directly below the cabin centre.
+inline constexpr vec2 mooring(91.f,1280.f);
+inline constexpr std::array<vec2,3> landings{{{-63.f,1191.f},{244.f,1205.f},{207.f,832.f}}};
+inline constexpr std::array<float,3> launchLength{{10.64f,9.32f,11.16f}};
+inline constexpr float aftDeck=.84f,deckPitch=2.81f;
+inline constexpr float mainDeck=aftDeck+deckPitch,pilotDeck=mainDeck+deckPitch,sunDeck=pilotDeck+deckPitch;
 inline constexpr vec2 wreck(33.4f,1255.5f);
 inline constexpr float wreckYaw=.41f;
 inline constexpr vec2 crateOffset(int i){return {-3.88f-i*.76f,-.32f+i*.51f};}

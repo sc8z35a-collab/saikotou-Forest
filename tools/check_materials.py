@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the shipped sheets, and optionally compare them with the six original archives."""
+"""Verify the shipped sheets, and optionally compare them with the nine original archives."""
 import argparse
 import csv
 from hashlib import sha256
@@ -31,15 +31,15 @@ def verify_sources(paths, rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--originals', nargs=6, type=Path, metavar='ZIP',
-                        help='provide packs 1, 2, 3, 4, 5 and the additional pack in that order')
+    parser.add_argument('--originals', nargs=9, type=Path, metavar='ZIP',
+                        help='provide packs 1, 2, 3, 4, 5, the additional pack, pack 6 and the two masonry packs in that order')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]/'materials'
     with (root/'sizes.csv').open(encoding='utf-8', newline='') as csvfile:
         rows = list(csv.DictReader(csvfile))
-    expected = [f'{n}-{i:02}' for n, count in enumerate((8, 8, 7, 8, 8, 7), 1) for i in range(count)]
+    expected = [f'{n}-{i:02}' for n, count in enumerate((8, 8, 7, 8, 8, 7, 10, 4, 3), 1) for i in range(count)]
     check([r['atlas'] for r in rows] == expected, 'Wrong atlas indices in sizes.csv')
-    check(len({x['sha256_original'] for x in rows}) == 45, 'Expected one repeated original image')
+    check(len({x['sha256_original'] for x in rows}) == len(expected) - 1, 'Expected one repeated original image')
     check(sorted(f.stem for f in root.glob('*.webp')) == expected, 'Missing or unexpected WebP sheets')
     for row in rows:
         path = root/(row['atlas']+'.webp')
@@ -48,7 +48,7 @@ def main():
         check(len(data) == int(row['webp_bytes']) and sha256(data).hexdigest() == row['sha256_webp'],
               f'File differs from ledger: {path.name}')
         check(len(data)*5 <= int(row['original_bytes']), f'Over 20% budget: {path.name}')
-    for group in ('1', '2', '3', '4', '5', '6', ''):
+    for group in ('1', '2', '3', '4', '5', '6', '7', '8', '9', ''):
         subset = [r for r in rows if r['atlas'].startswith(group)]
         a = sum(int(r['original_bytes']) for r in subset)
         b = sum(int(r['webp_bytes']) for r in subset)

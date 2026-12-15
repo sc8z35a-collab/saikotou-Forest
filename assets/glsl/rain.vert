@@ -1,6 +1,6 @@
 uniform mat4 uVP;
 uniform vec3 uEye,uRight;
-uniform vec4 uRoof[7],uAxes[7];
+uniform vec4 uRoof[18],uAxes[18];
 uniform int uCount;
 uniform float uNow,uStorm,uPixel;
 out vec2 vUv;
@@ -22,7 +22,7 @@ void main(){
     vec3 view=uEye-p;
     float d=length(view);
     bool hidden=d<.22;
-    for(int i=0;i<7;i++){
+    for(int i=0;i<18;i++){
         if(i>=uCount)break;
         vec4 r=uRoof[i],a=uAxes[i];
         vec3 v=p-r.xyz;

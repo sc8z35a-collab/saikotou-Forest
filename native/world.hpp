@@ -6,6 +6,7 @@ enum Form : int {
     Crown, Canopy, Banyan, Fir, Spruce, Coconut,
     Rock, Outcrop, Shale, Log, Thorn, Young, Fan, Rush, Weed, Tuft, Dry, Branch, LeafFall,
     Nut, Berries, Kindling, Flint, Fungus, Flask, Ration, WovenBed, Ferry, FireRing, Shellfish, PalmBundle,
+    BrackenFan, WoodCone, Acorns, DriftRoot,
     FormCount
 };
 inline constexpr int treeCount=6;
@@ -41,8 +42,9 @@ struct Rect {
 struct Deck {
     vec2 center,size;
     float a=0,b=0;
-    // Surface at the negative and positive z ends of this rectangle.
-    float y(vec2 p)const{return mix(a,b,sat(.5f+(p.y-center.y)/size.y));}
+    bool across=false;
+    // Longitudinal stairs or transverse side-entry ramps.
+    float y(vec2 p)const{return mix(a,b,sat(.5f+(across?(p.x-center.x)/size.x:(p.y-center.y)/size.y)));}
     bool contains(vec2 p,float r=0)const{
         vec2 d=abs(p-center)-size*.5f;
         return d.x<=r&&d.y<=r;
@@ -58,11 +60,30 @@ struct Building {
     void wall(vec3 center,vec3 size,bool cam=true){walls.push_back({center-size*.5f,center+size*.5f,cam});}
     void floor(vec2 center,vec2 size,float y){floors.push_back({center,size,y,y});}
     void stair(vec2 center,vec2 size,float back,float front){floors.push_back({center,size,back,front});}
-    bool near(vec2 p)const{vec2 d=abs(site.center-p);return d.x<24&&d.y<24;}
+    vec2 extent{24};
+    bool near(vec2 p)const{vec2 d=abs(site.center-p);return d.x<extent.x&&d.y<extent.y;}
     bool inside(vec3 p)const{
         for(const Rect& r:roof)if(r.intersects(plane(p),p.y,.2f,0))return true;
         return false;
     }
+};
+struct Vessel : Building {
+    Batch cabin,glass;
+    vector<vec3> bunks;
+    // Baked diffuse sky, warm and cool light per air sample.
+    struct Grid {
+        ivec3 size;
+        float step;
+        vec3 origin;
+        int count()const{return size.x*size.y*size.z;}
+        vec3 meters()const{return vec3(size)*step;}
+    };
+    Grid grid()const{
+        vec3 p=lift(site.center,base);
+        if(site.variant==0)return {{80,80,248},.20f,p-vec3(8.f,2.2f,2.8f)};
+        return {{88,56,144},.099f,p-vec3(4.356f,.88f,7.128f)};
+    }
+    static string lightFile(int id){return "world/cabin"+std::to_string(id)+".bin";}
 };
 struct Item {
     vec3 pos;
@@ -78,6 +99,8 @@ struct Island {
     Relief land;
     vector<Cell> cells;
     std::array<Building,sites.size()> houses{};
+    std::array<Building,2> ruins{};
+    std::array<Vessel,4> fleet{};
     vector<Item> items;
     int itemCount=0;
     int initialItems=0;
@@ -99,6 +122,7 @@ struct Island {
     }
     bool inside(vec3 p)const{
         for(auto& h:houses)if(h.near(plane(p))&&h.inside(p))return true;
+        for(auto& v:fleet)if(v.near(plane(p))&&v.inside(p))return true;
         return false;
     }
     float ground(vec2 p,float before,float step=jumpStep)const;
@@ -106,11 +130,24 @@ struct Island {
     vec3 camera(vec3 pivot,vec3 target,float r=.14f)const;
     void build(const Storage& files);
     void grow();
+    void coastline();
+    void buildRuins();
+    void prepareBerths();
+    void buildFleet();
+    void understory();
+    void gradeTrack();
+    void grade(const vector<vec2>& path,float bayHeight=0);
     void construct(Building& house);
     void detail(PlantPatch& patch,int x,int z)const;
     void bakeAO();
 };
+vector<vec2> forestTrack();
+vector<vec2> headlandTrack();
+vector<vec2> viaductTrack();
 Model makeNatural(Form type,int lod);
 Model makeGoods(Form type,int lod=0);
 Model makeShip();
+Model makeUnderstory(Form type,int lod);
+float towerTread(vec2 delta,float before,float step);
+bool towerBarrier(vec2 delta,float y,float h,float r,bool camera);
 } // namespace isle

@@ -7,6 +7,7 @@ out vec4 outColor;
 uniform sampler2D uWaves;
 uniform vec4 uRipples[6];
 uniform vec3 uHero;
+uniform vec2 uMooring;
 // RELIEF
 // Offshore the perspective mesh is sparse. Resolve the intertidal zone at
 // terrain resolution instead of interpolating it across the ocean triangles.
@@ -17,6 +18,15 @@ float seabed(vec2 p){
 }
 void main(){
     vec3 p=vP;
+    vec2 local=p.xz-uMooring;
+    float hull=65.;
+    if(local.y>-.01&&local.y<43.85&&abs(local.x)<14.){
+        float bow=clamp((local.y-25.18)/18.66,0.,1.);
+        float beam=4.605-1.177*sq(1.-sat(local.y*.1))-.142*sq((local.y-19.)/21.)
+                   -2.088*bow*bow-2.195*pow(bow,5.);
+        hull=abs(local.x)-beam;
+        if(hull<-.069)discard;
+    }
     vec3 toEye=uEye-p;float d=length(toEye);
     vec3 eye=toEye/d;
     float dep=vDepth;
@@ -65,6 +75,10 @@ void main(){
     color*=mix(.28,1.,uDay)*(1.-uStorm*.33);
     color*=.83+.29*flow.b+.12*vWave+.29*longWave.b;
     color+=vec3(.09,.12,.09)*smoothstep(.54,.81,a.b)*exp(-.81*dep)*uDay;
+    // The underside blocks the bright sky just beyond the chine.
+    float shadowHull=(1.-smoothstep(.1,4.7,hull+g.x*.392))*(1.-smoothstep(2.8,4.16,abs(local.y-21.95)-19.2));
+    color*=1.-.53*shadowHull;
+    color+=vec3(.058,.06,.069)*uDay*shadowHull*smoothstep(-.04,.11,g.y);
     color=mix(color,sky*vec3(.57,.78,.9),f*(1.-.44*uAerial));
     float shadow=shadeAt(p,n);
     float sh=pow(max(0.,dot(normalize(eye+uSun),n)),278.);

@@ -4,7 +4,7 @@
 #include "shelter.hpp"
 namespace isle {
 enum Slot {Water, Fruit, Meal, Clams, Wood, Rocks, Heat, Lantern, Thatch, Hut, SlotCount};
-enum Sound {StepSand,StepDirt,StepPlank,StepWater,Take,Drink,Chew,Match,Satchel,Landing,Exhale,Chime};
+enum Sound {StepSand,StepDirt,StepPlank,StepWater,Take,Drink,Chew,Match,Satchel,Landing,Exhale,Chime,DoorLatch,EngineStart,TyreBump};
 struct Camp {
     vec3 place{0};
     float fuel=0;
@@ -26,6 +26,9 @@ struct Expedition {
     uint32_t gathered=0,meals=0;
     int fronds=0;
     std::array<Shelter,6> huts{};
+    // Version 6. A resumed vehicle always starts safely at zero speed.
+    std::array<Parking,cars.size()> motors=parking;
+    int seat=-1;
 };
 struct Finger{
     int id=-1;
@@ -60,9 +63,25 @@ struct Simulation {
     Finger stick,look;
     vec2 moveAxis{0};
     int soundIndex=0;
+    struct Drive {
+        bool cockpit=false;
+        float speed=0,steer=0,spin=0,brake=0,orbit=0,lean=0,squat=0,pods=1,impact=0;
+    } drive;
+    bool driving()const{return save.seat>=0;}
+    bool carBlocks(vec2 p,float y,float h,float radius,int skip=-1)const;
+    bool canPark(int id,Parking site)const;
+    bool touchCar(vec2 p);
+    bool leaveCar();
+    void driveStep(float dt);
+    View chase()const;
+    void showVehicles();
+    void migrateParking();
+    void adaptToTerrain();
+    bool fitShelter(Shelter& proposed,bool respectCars)const;
     void init(const Island& map,const Storage& fs,bool useSave=true);
     void restart(bool initial=true);
     void clearTouches();
+    void hold(Finger& finger);
     void touch(int action,int id,float x,float y);
     void tap(vec2 p);
     void togglePack();

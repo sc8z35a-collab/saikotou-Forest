@@ -92,17 +92,22 @@ bool Simulation::manageShelter(){
     Shelter proposed{player()+forward(save.yaw)*3.52f,save.yaw,1};
     for(auto& c:save.camps)if(c.built&&length(c.place-proposed.center)<3.97f)return false;
     for(auto& b:save.huts)if(b.built&&length(b.center-proposed.center)<6.42f)return false;
+    if(!fitShelter(proposed,true)||abs(proposed.center.y-.025f-player().y)>.94f)return false;
+    *slot=proposed;save.stock[Wood]-=4;save.fronds-=3;grabbing=1;event(Take);store();
+    return true;
+}
+bool Simulation::fitShelter(Shelter& proposed,bool respectCars)const{
     float lo=1.e5f,hi=-1.e5f;
     for(int i=-4;i<=4;i++)for(int j=-3;j<=3;j++){
         vec2 p=plane(proposed.at({.53f*i,0,.62f*j}));
         float y=world().land.at(p);
         if(world().land.water(p)>y-.28f||world().blocked(p,y+.015f,3.2f,.419f)||
+            (respectCars&&carBlocks(p,y,3.2f,.419f))||
             world().inside(lift(p,y+.69f)))return false;
         lo=min(lo,y);hi=max(hi,y);
     }
-    if(hi-lo>.73f||abs(hi-player().y)>.94f)return false;
+    if(hi-lo>.73f)return false;
     proposed.center.y=hi+.025f;
-    *slot=proposed;save.stock[Wood]-=4;save.fronds-=3;grabbing=1;event(Take);store();
     return true;
 }
 } // namespace isle

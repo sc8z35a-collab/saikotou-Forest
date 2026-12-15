@@ -22,7 +22,7 @@ objects=()
 object() {
     local f="$1" o="$build/$(basename "$1").o"
     local headers=(native)
-    if [[ "$f" == tests/* ]]; then headers+=(tests); fi
+    if [[ "$f" == tests/* ]]; then headers+=(tests); o="$build/test-$(basename "$f").o"; fi
     if [[ ! -s "$o" || "$f" -nt "$o" || -n "$(find "${headers[@]}" -name '*.hpp' -newer "$o" -print -quit)" ]];then
         "$cxx" "${flags[@]}" -c "$f" -o "$o.tmp"
         mv "$o.tmp" "$o"
@@ -49,7 +49,22 @@ test)
     linktest capture
     "$build/capture" 960 480 "$out/frames" t2.6 t9 t16.7 t22 inside upstairs villa rain night bag
     ;;
-traverse|day)
+probes)
+    linktest probes
+    "$build/probes" "$out/probes.ppm"
+    magick "$out/probes.ppm" -strip -quality 91 assets/cars/light.webp
+    "$build/probes" "$out/marine.ppm" fleet
+    magick "$out/marine.ppm" -strip -quality 91 assets/world/marine.webp
+    ;;
+cars)
+    linktest cars
+    "$build/cars" "$out"
+    ;;
+fleet)
+    linktest fleet
+    "$build/fleet" "$out"
+    ;;
+traverse|day|ruins)
     linktest "$mode"
     "$build/$mode"
     ;;
@@ -63,15 +78,19 @@ capture)
     ;;
 record)
     linktest record
-    video=arrival
+    video=arrival; seconds=24; limit=(); default_width=1280
     if [[ "${1:-}" == walk ]];then video=walk;fi
-    width="${WIDTH:-1280}"; height="${HEIGHT:-640}"; fps="${FPS:-24}"
-    frames="${FRAMES:-$((fps * 24))}"
+    if [[ "${1:-}" == tour ]];then
+        video=tour; seconds=84; default_width=1440
+        limit=(-maxrate 4300k -bufsize 7700k)
+    fi
+    width="${WIDTH:-$default_width}"; height="${HEIGHT:-$((width/2))}"; fps="${FPS:-24}"
+    frames="${FRAMES:-$((fps * seconds))}"
     "$build/record" "$width" "$height" "$fps" "$frames" "$out/sound.f32" "$@" |
         ffmpeg -v warning -y -f rawvideo -pix_fmt rgba -video_size "${width}x${height}" -framerate "$fps" -i - \
-            -vf vflip -c:v libx264 -preset fast -crf 18 -threads 2 -pix_fmt yuv420p "$out/film.mp4"
+            -vf vflip -c:v libx264 -preset fast -crf 18 "${limit[@]}" -threads 2 -pix_fmt yuv420p "$out/film.mp4"
     ffmpeg -v warning -y -i "$out/film.mp4" -f f32le -ar 48000 -ac 2 -i "$out/sound.f32" \
         -c:v copy -c:a aac -b:a 160k -movflags +faststart -shortest "$out/$video.mp4"
     ;;
-*) echo "Usage: tools/test-native.sh [test | traverse | day | display | capture SCENE... | record [walk]]" >&2; exit 2;;
+*) echo "Usage: tools/test-native.sh [test | probes | cars | fleet | ruins | traverse | day | display | capture SCENE... | record [walk|tour]]" >&2; exit 2;;
 esac

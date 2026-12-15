@@ -5,7 +5,9 @@ out vec4 outColor;
 uniform sampler2DArray uTiles,uNormal;
 uniform sampler2D uSoil,uOcclusion;
 uniform vec3 uHero;
-uniform vec4 uTrace[12];
+uniform vec4 uSkids,uSprig[7];
+uniform int uSprigs;
+uniform vec4 uTrace[12],uCarGround[4];
 vec3 tile(vec2 p,float layer){return texture(uTiles,vec3(p,layer),-.31).rgb;}
 void main(){
     vec3 p=vP;float d=distance(p,uEye);
@@ -22,9 +24,19 @@ void main(){
     float trail=smoothstep(.17,.81,soil.g+.42*grain);
     float stone=max(1.-smoothstep(.63,.865,n.y+grain*.23),(1.-soil.r)*(1.-smoothstep(.43,4.37,p.y)));
     float patchy=smoothstep(-.33,.51,grain+variation.g-.39);
-    vec2 incline=vec2(p.x+p.z*.61,-p.y+p.z*.18);
+    // Blend two vertical rock projections on escarpments. Sampling a
+    // horizontal chart here stretches a foliation line across a whole cliff.
+    vec2 incline=vec2(p.x,-p.y)+shift*.143;
     // Broken basalt at the waterline, fine scree between the rocky headlands.
-    vec3 rock=mix(tile(incline*.36,p.y<2.4?62.:5.),tile(t*.31,4.),smoothstep(.47,.91,n.y));
+    float rockID=p.y<2.4?62.:5.;
+    vec3 ridge=tile(incline*.264,rockID);
+    if(n.y<.905){
+        float a=sq(n.x)/(sq(n.x)+sq(n.z)+.0001);
+        ridge=mix(ridge,tile((vec2(p.z,-p.y)+shift*.146)*.245,rockID),a);
+        vec3 moss=tile((vec2(p.z-.83*p.x,p.y)+shift*.278)*.331,13.);
+        ridge=mix(ridge,moss,.43*smoothstep(.42,.88,variation.b+.218*grain));
+    }
+    vec3 rock=mix(ridge,tile(t*.31,4.),smoothstep(.47,.91,n.y));
     vec3 bed=mix(tile(t*.365,2.),tile(t*.26,3.),patchy*.81);
     float highland=smoothstep(43.,108.,p.y)+smoothstep(220.,1110.,-p.z);
     float duff=highland+grain>.63?67.:(soil.b>.31?68.:9.);
@@ -43,6 +55,36 @@ void main(){
     float ao=mix(occ,sqrt(occ),.53)*soil.a;
     vec2 hd=p.xz-uHero.xz;
     ao*=1.-.38*exp(-9.*dot(hd,hd))*sat(1.-abs(p.y-uHero.y));
+    for(int i=0;i<4;i++){
+        vec4 car=uCarGround[i];
+        vec2 q=p.xz-car.xy;
+        if(dot(q,q)<9.){
+            q=abs(vec2(dot(q,car.zw),dot(q,vec2(-car.w,car.z))));
+            vec2 edge=max(q-vec2(.59,1.62),vec2(0.));
+            ao*=.21+.79*smoothstep(.04,.8,length(edge));
+            ao*=.37+.63*smoothstep(.04,.28,length(q-(i<2?vec2(.784,1.33):vec2(.852,1.425))));
+        }
+    }
+    if(uSkids.z>0.){
+        vec2 q=p.xz-uSkids.xy;
+        vec2 foot=abs(q);
+        float center=length(max(foot-vec2(1.51,uSkids.z-.648),vec2(0.)));
+        float gear=length(max(abs(foot-vec2(1.551,uSkids.z-1.599))-vec2(.235,.539),vec2(0.)));
+        float wing=length(max(abs(q+vec2(0.,2.797))-vec2(2.57,1.251),vec2(0.)));
+        float steps=length(max(abs(q-vec2(3.*uSkids.w,-.171))-vec2(1.083,.688),vec2(0.)));
+        ao*=mix(.194,1.,smoothstep(.09,1.293,center));
+        ao*=mix(.101,1.,smoothstep(.014,.234,gear));
+        ao*=mix(.486,1.,smoothstep(.0,.889,wing));
+        ao*=mix(.492,1.,smoothstep(.0,.35,steps));
+    }
+    if(d<5.39&&uSprigs>0){
+        for(int i=0;i<7;i++){
+            if(i>=uSprigs)break;
+            vec4 obj=uSprig[i];
+            float shade=1.-smoothstep(.06,1.24,length((p.xz-obj.xy)/obj.z));
+            ao*=1.-obj.w*shade*(1.-smoothstep(3.96,5.36,d));
+        }
+    }
     if(d<26.&&sand>.23){
         for(int i=0;i<12;i++){
             vec2 q=p.xz-uTrace[i].xy;

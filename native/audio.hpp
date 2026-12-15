@@ -6,8 +6,10 @@ namespace isle {
 // Single producer (simulation thread), single consumer (audio callback).
 // Synthesised sounds do not require device permissions or network access.
 class Mixer{
-    struct Env { float surf=0,woods=0,rain=0,fire=0,breath=0,distress=0,local=0,night=0,wind=0; } env;
-    std::atomic<float> surf{0},woods{0},rain{0},fire{0},breath{0},distress{0},local{0},night{0},wind{0};
+    struct Env { float surf=0,woods=0,rain=0,fire=0,breath=0,distress=0,local=0,night=0,wind=0,motor=0,rev=0,road=0; } env;
+    std::atomic<float> surf{0},woods{0},rain{0},fire{0},breath{0},distress{0},local{0},night{0},wind{0},motor{0},rev{0},road{0};
+    std::atomic<int> seat{-1};
+    int lastSeat=-1;
     std::array<Sound,32> commands{};
     std::atomic<unsigned> in{0},out{0};
     struct Voice { Sound sound=StepDirt;float age=9,pitch=1,panning=0,phase=0; };
@@ -16,7 +18,7 @@ class Mixer{
     unsigned next=0;
     float sr=48000,dt=1.f/48000.f;
     double timeline=0;
-    float cricketPhase=0,master=0;
+    float cricketPhase=0,master=0,motorPhase=0;
     float filtered[2][6]={},spark=0,crackle=0;
     float birdAt=2.4f,birdTime=4,birdPitch=1,birdPan=0;
     int call=0;

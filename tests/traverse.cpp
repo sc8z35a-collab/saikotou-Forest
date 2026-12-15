@@ -30,6 +30,16 @@ struct Routes {
                 if(dot(d,d)<radius*radius)parent.at(idx(x,z))=-2;
             }
         }
+        // Include the parked cars as real obstacles, just like trees and the wreck.
+        for(size_t i=0;i<parking.size();++i){
+            auto spot=parking[i];auto spec=cars[i];
+            for(int z=-4;z<=4;z++)for(int x=-4;x<=4;x++){
+                vec2 pos=round(spot.center)+vec2(x,z);
+                vec2 local=abs(rotate2(pos-spot.center,-spot.yaw));
+                if(local.x<spec.halfWidth+.73f&&local.y<spec.halfLength+.73f)
+                    parent[index(pos)]=-2;
+            }
+        }
         for(auto& s:sites){
             ivec2 bounds=s.villa?ivec2(15,12):ivec2(10,10);
             for(int z=-bounds.y;z<=bounds.y;z++)for(int x=-bounds.x;x<=bounds.x;x++)

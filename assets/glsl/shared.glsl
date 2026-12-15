@@ -1,9 +1,9 @@
 // World coordinates are metres from the centre of the island, y up.
 uniform vec3 uEye, uSun, uDirect, uAmbient, uFog;
-uniform vec4 uFire,uLamp;
+uniform vec4 uFire,uLamp,uHeadlamp,uBeam;
 uniform highp sampler3D uRoom;
 uniform vec3 uRoomOrigin,uRoomScale;
-uniform float uNow, uDay, uDusk, uStorm, uDensity, uAerial;
+uniform float uNow, uDay, uDusk, uStorm, uDensity, uAerial, uAboard;
 uniform mat4 uShadow;
 uniform sampler2DShadow uDepthMap;
 uniform highp sampler2D uNoise;
@@ -32,10 +32,13 @@ vec3 lit(vec3 p,vec3 n,vec3 albedo,float ao,float gloss,float transmission){
     float nl=dot(n,uSun);
     float hemi=sat(.61+.39*n.y);
     float sh=shadeAt(p,n);
-    vec3 cell=(p+n*.202-uRoomOrigin)*uRoomScale;
+    vec3 cell=(p+n*mix(.202,.155,uAboard)-uRoomOrigin)*uRoomScale;
+    vec3 bounce=vec3(0.);
     float room=1.;
     if(all(lessThan(abs(cell-.5),vec3(.5)))){
-        float sky=textureLod(uRoom,cell,0.).r;
+        vec3 field=textureLod(uRoom,cell,0.).rgb;
+        float sky=field.r;
+        bounce=(vec3(1.39,.91,.511)*field.g+vec3(.483,1.13,1.51)*field.b)*uAboard;
         room=mix(.27,1.,smoothstep(.12,.875,sky));
         ao*=room;
     }
@@ -43,7 +46,7 @@ vec3 lit(vec3 p,vec3 n,vec3 albedo,float ao,float gloss,float transmission){
     float light=(max(0.,nl)+transmission*(.18+.42*max(0.,-nl)))*cloud*sh;
     vec3 amb=uAmbient*mix(vec3(.74,.69,.64),vec3(1.),hemi);
     amb*=mix(vec3(1.19,1.05,.88),vec3(1.),room);
-    vec3 diffuse=amb*ao+uDirect*(light*mix(ao,1.,.64));
+    vec3 diffuse=amb*ao+bounce*(.42+.59*ao)+uDirect*(light*mix(ao,1.,.64));
     vec3 halfV=normalize(v+uSun);
     float spec=pow(max(0.,dot(n,halfV)),mix(14.,74.,gloss))*gloss*sh*max(0.,nl);
     float f=.038+.14*pow(1.-sat(dot(n,v)),4.);
@@ -52,6 +55,18 @@ vec3 lit(vec3 p,vec3 n,vec3 albedo,float ao,float gloss,float transmission){
         vec3 l=uFire.xyz-p;
         float strength=uFire.w*(.80+.09*sin(uNow*7.4)+.07*sin(uNow*17.));
         col+=albedo*albedo*vec3(5.1,1.98,.49)*(.3+.7*sat(dot(n,normalize(l))))*strength/(.35+dot(l,l));
+    }
+    if(uHeadlamp.w>.001){
+        vec3 d=p-uHeadlamp.xyz;
+        float z=dot(d,uBeam.xyz);
+        if(z>.01&&z<uHeadlamp.w){
+            vec3 axis=normalize(cross(uBeam.xyz,vec3(0.,1.,0.)));
+            vec2 q=vec2(abs(dot(d,axis))-.68,dot(d,cross(axis,uBeam.xyz)));
+            float cone=length(q/vec2(.38+.39*z,.20+.172*z));
+            float gain=(1.-smoothstep(.33,1.24,cone))*(1.-smoothstep(uHeadlamp.w*.71,uHeadlamp.w,z));
+            gain*=smoothstep(.0,.23,z)*(.32+.68*sat(dot(n,normalize(-d))))/(.91+.009*z*z);
+            col+=gain*albedo*albedo*mix(vec3(3.4,2.72,1.83),vec3(2.56,3.15,3.79),uBeam.w);
+        }
     }
     if(uLamp.w>.001){
         vec3 l=uLamp.xyz-p;

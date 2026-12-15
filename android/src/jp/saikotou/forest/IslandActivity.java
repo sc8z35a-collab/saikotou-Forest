@@ -159,11 +159,17 @@ public final class IslandActivity extends Activity {
                 });
             }
         }
+        // The simulation limits its time step. Preserve a real long press
+        // even when the GPU queues both events during one expensive frame.
+        private final long[] pressAt = new long[32];
         private void send(MotionEvent ev, int i, int a) {
             final float x = ev.getX(i)/Math.max(1,getWidth());
             final float y = ev.getY(i)/Math.max(1,getHeight());
             final int id = ev.getPointerId(i);
-            queueEvent(() -> touch(engine,a,id,x,y));
+            if (id < 0 || id >= pressAt.length) return;
+            if (a == 0) pressAt[id] = ev.getEventTime();
+            final boolean held = a == 1 && ev.getEventTime() - pressAt[id] >= 540;
+            queueEvent(() -> touch(engine,held ? 5 : a,id,x,y));
         }
         @Override public boolean onTouchEvent(MotionEvent e) {
             switch (e.getActionMasked()) {

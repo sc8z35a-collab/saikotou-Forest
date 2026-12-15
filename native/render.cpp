@@ -62,7 +62,30 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     haze.create(files,"haze.vert","haze.frag");
     finish.create(files,"screen.vert","post.frag");
     pack.create(files,"screen.vert","pack.frag");
+    enamel.create(files,"car.vert","car.frag");
+    carDepth.create(files,"car.vert","depth.frag");
+    finishCoat.create(files,"mesh.vert","vessel.frag");
     glCheck("programs");
+    for(int id=0;id<int(cars.size());++id)for(int lod=0;lod<2;++lod){
+        auto a=makeCar(id,lod!=0);
+        auto& gpu=motors[id][lod];
+        gpu.coach.load(a.coach);gpu.windows.load(a.windows);gpu.wheel.load(a.wheel);
+        gpu.lamps.load(a.lamps);gpu.driver.load(a.driver);
+        gpu.helm.load(a.helm);gpu.pivot=a.pivot;
+    }
+    auto sheet=[&](Texture& tex,const string& name){
+        Image img=files.image("cars/"+name+".webp");
+        require(img.w==1024&&img.h==(name=="light"?2048:1024),"Invalid car atlas");
+        tex.load(img.w,img.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,img.rgba.data(),true,false,true);
+    };
+    sheet(detail,"detail");sheet(conceptDetails,"concept");sheet(probe,"light");
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+    {
+        auto image=files.image("world/marine.webp");
+        require(image.w==1024&&image.h==2048,"Bad reflection map for vessels");
+        maritimeProbe.load(image.w,image.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,image.rgba.data(),true,false,true);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+    }
     mats.loadArray(files,"surf/%02d.webp",512,512,SurfaceCount);
     kit.loadArray(files,"kit/%d.webp",256,256,13,false);
     normals.loadArray(files,"surf/n%d.webp",512,512,6);
@@ -125,12 +148,29 @@ void Renderer::create(const Storage& files,const Island& map,int q){
                 Batch b;b.card(vec3(0,-.575f,0),vec3(0,22.425f,0),vec3(20,0,0),vec3(0,0,1),16+i,vec3(1.05f),.3f);
                 objects[2][i].leaf.load(b);
             }
+        }else if(i>=BrackenFan||i==Fungus||i==Berries){
+            for(int level=0;level<=1;level++)objects[level][i].load(makeUnderstory(Form(i),level));
         }else if(i!=Ferry){
             objects[0][i].load(makeGoods(Form(i)));
-            if(i==Berries)objects[1][i].load(makeGoods(Berries,1));
         }
     }
     for(size_t i=0;i<map.houses.size();i++)homes[i].load(map.houses[i].geo);
+    for(size_t i=0;i<map.ruins.size();++i)ruins[i].load(map.ruins[i].geo);
+    for(int id=0;id<int(map.fleet.size());id++){
+        const auto& v=map.fleet[id];
+        auto& gpu=vessels[id];
+        gpu.outside.load(v.geo.solid);
+        gpu.cabin.load(v.cabin);
+        gpu.glass.load(v.glass);
+        auto field=v.grid();
+        auto bytes=files.read(Vessel::lightFile(id));
+        ambient.resize(field.count()*3);
+        uLongf len=ambient.size();
+        require(uncompress(ambient.data(),&len,bytes.data(),bytes.size())==Z_OK&&len==ambient.size(),"Vessel lighting");
+        gpu.light.setup(GL_TEXTURE_3D);
+        glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
+        glTexImage3D(GL_TEXTURE_3D,0,GL_RGB8,field.size.x,field.size.y,field.size.z,0,GL_RGB,GL_UNSIGNED_BYTE,ambient.data());
+    }
     int pixels=q==2?2048:q==1?1536:768;
     shade.init(pixels,pixels,true);
     glCheck("model buffers");
@@ -147,9 +187,14 @@ void Renderer::destroy(){
     for(auto p:{&mats,&normals,&foliage,&skies,&heights,&soil,&ao,&noise,&foam,&kit})p->destroy();
     for(auto& row:objects)for(auto& ob:row)ob.destroy();
     for(auto& h:homes)h.destroy();
+    for(auto& h:ruins)h.destroy();
+    for(auto& h:vessels)h.destroy();
+    finishCoat.destroy();maritimeProbe.destroy();
     for(auto& tex:visibility)tex.destroy();
     patch.destroy();ocean.destroy();pond.destroy();
     hero.destroy();effects.destroy();ship.destroy();
+    for(auto& car:motors)for(auto& lod:car)lod.destroy();
+    enamel.destroy();carDepth.destroy();detail.destroy();conceptDetails.destroy();probe.destroy();
     if(empty)glDeleteVertexArrays(1,&empty);
     empty=0;
 }
@@ -168,9 +213,11 @@ void Renderer::send(Program& p,const Frame& f,bool depth){
     p.set("uDensity",light.density);p.set("uAerial",f.aerial?1.f:0.f);
     p.set("uDay",light.day);p.set("uDusk",light.dusk);
     p.set("uHero",f.player);
+    p.set("uHeadlamp",f.headlamp);p.set("uBeam",f.beam);
     p.set("uLamp",f.lamp);p.set("uFire",f.fire);
     p.set("uInside",f.inside?1.f:0.f);
-    p.set("uRoom",13);p.set("uRoomOrigin",roomStart);p.set("uRoomScale",vec3(1.f)/Interior::meters());
+    p.set("uRoom",13);p.set("uRoomOrigin",roomStart);p.set("uRoomScale",roomScale);
+    p.set("uAboard",interiorVessel<0?0.f:1.f);
     p.set("uTiles",0);p.set("uSky",2);p.set("uHeight",3);p.set("uSoil",4);
     p.set("uNormal",5);p.set("uDepthMap",6);p.set("uNoise",7);p.set("uWaves",8);p.set("uOcclusion",9);
 }
@@ -234,12 +281,32 @@ void Renderer::collect(const Frame& f,bool depth){
             level=rr<square(29*q)?0:1;
         }else if(type<=LeafFall){
             if(rr>square((type<=Young?92.f:type<=Weed?48.f:32.f)*q)||!fr.visible(p,type<=Young?5.f:2.1f))return;
+            if(f.showCars&&type<Branch&&rr<square(57.f)){
+                // Flatten low plants under a moving chassis.
+                float amount=1;
+                for(const auto& car:f.vehicles){
+                    vec2 d=plane(p-car.center());
+                    if(dot(d,d)>16.f)continue;
+                    vec2 right(car.model[0].x,car.model[0].z);
+                    vec2 q=abs(vec2(dot(d,right),dot(d,vec2(-right.y,right.x))));
+                    amount=min(amount,ramp(.02f,1.18f,max(q.x-1.04f,q.y-2.16f)));
+                }
+                if(amount<.04f)return;
+                if(amount<1){
+                    Instance bent=o.model;bent.size.y*=amount;
+                    draws[rr<square(15.f*q)?0:1][type].push_back(bent);return;
+                }
+            }
             level=rr<square(15.f*q)?0:1;
             if(depth&&rr>square(20.f*q)&&type>Young)return;
         }else{
             if(rr>square(52.f*q)||!fr.visible(p,1.8f))return;
             if(depth&&rr>square(15.f*q)&&type!=WovenBed)return;
-            if(type==Berries&&rr>square(10.f*q))level=1;
+            if(type==Fungus||type==Berries||type>=BrackenFan){
+                float range=type==BrackenFan?31.f:type==DriftRoot?39.f:type==Berries?23.f:13.f;
+                if(rr>square(range*q))return;
+                if(rr>square((type==DriftRoot?9.f:type==BrackenFan?5.7f:4.2f)*q)||depth)level=1;
+            }
             if(f.collected&&o.id>=0&&size_t(o.id)<f.collected->size()&&(*f.collected)[o.id]>f.elapsed)return;
         }
         draws[level][type].push_back(o.model);
@@ -282,8 +349,102 @@ void Renderer::drawWorld(const Frame& f,bool depth,bool alpha){
         vec3 p=lift(h.site.center,h.base+4);
         if(length(p-f.view.eye)<(f.aerial?1500.f:456.f)&&fr.visible(p,27))part(homes[i]).draw(stats);
     }
+    for(size_t i=0;i<map.ruins.size();i++){
+        const auto& site=map.ruins[i];
+        vec3 p=lift(site.site.center,site.base+(i?-10.f:6.f));
+        if(length(p-f.view.eye)<(f.aerial?1500.f:535.f)&&fr.visible(p,i?56.f:30.f))
+            part(ruins[i]).draw(stats);
+    }
     for(int l=0;l<levels;l++)for(int t=0;t<FormCount;++t)
         if(!draws[l][t].empty())part(objects[l][t]).draw(stats,draws[l][t]);
+}
+void Renderer::drawVessels(const Frame& f,bool depth,bool glass){
+    Frustum fr(depth?shadowVP:f.view.vp);
+    Program& p=depth?shadow:finishCoat;
+    bool started=false;
+    for(int id=0;id<int(world().fleet.size());++id){
+        if(id==f.hiddenVessel)continue;
+        auto& v=world().fleet[id];
+        auto& g=vessels[id];
+        auto origin=lift(v.site.center,v.base);
+        vec3 center=origin+(id?up*1.62f:vec3(0,5.4f,6.3f));
+        float d=distance(f.view.eye,center);
+        if(d>(id?(f.aerial?670.f:293.f):(f.aerial?1730.f:675.f))||!fr.visible(center,id?7.82f:40.6f))continue;
+        if(!started){
+            send(p,f,depth);
+            if(!depth){maritimeProbe.bind(15);p.set("uProbe",15);}
+            started=true;
+        }
+        if(!depth){
+            Vessel::Grid grid=v.grid();
+            p.set("uHull",vec4(origin,float(id)));
+            p.set("uRoomScale",vec3(1)/grid.meters());p.set("uRoomOrigin",grid.origin);
+            p.set("uAboard",1.f);g.light.bind(13);
+        }
+        if(glass){g.glass.draw(stats);continue;}
+        g.outside.draw(stats);
+        if(d<(id?65.f:111.f)&&(id||fr.visible(origin+vec3(0,5.7f,20.248f),22.57f)))g.cabin.draw(stats);
+    }
+    if(!depth&&started){
+        if(interiorVessel>=0)vessels[interiorVessel].light.bind(13);
+        else{
+            int nearest=0;
+            for(int n=1;n<int(sites.size());++n)
+                if(distance(plane(f.view.eye),sites[n].center)<distance(plane(f.view.eye),sites[nearest].center))nearest=n;
+            visibility[nearest].bind(13);
+        }
+    }
+}
+void Renderer::drawCars(const Frame& f,bool depth,bool glass){
+    if(!f.showCars||f.aerial)return;
+    Frustum fr(depth?shadowVP:f.view.vp);
+    Program& p=depth?carDepth:enamel;
+    bool started=false;
+    for(int id=0;id<int(cars.size());id++){
+        auto& pose=f.vehicles[id];
+        auto& spec=cars[id];
+        vec3 center=pose.center();
+        float d=length(f.view.eye-center);
+        if(d>205.f||!fr.visible(center+up*.72f,2.68f))continue;
+        if(!started){
+            send(p,f,depth);
+            if(!depth){
+                probe.bind(15);p.set("uDetail",14);p.set("uProbe",15);
+            }
+            started=true;
+        }
+        auto& g=motors[id][d>(quality==0?14.f:27.f)?1:0];
+        if(!depth){
+            (id>=2?conceptDetails:detail).bind(14);
+            p.set("uVehicle",vec4(id,pose.lights?1:0,pose.braking?1:0,pose.reversing?1:0));
+            p.set("uCarFloor",center.y);
+            p.set("uMotion",vec2(pose.kmh,pose.running?1:0));
+        }
+        auto draw=[&](GpuBatch& batch,const mat4& transform){
+            p.set("uModel",transform);batch.draw(stats);
+        };
+        if(glass){
+            draw(g.windows,pose.model);
+            continue;
+        }
+        draw(g.coach,pose.model);
+        if(pose.running&&(!pose.cockpit||depth))draw(g.driver,pose.model);
+        if(d<23.f){
+            auto base=translate(pose.model,g.pivot);
+            draw(g.helm,translate(rotate(base,-pose.steering*2.4f,safe(vec3(0,.389f,1))),-g.pivot));
+        }
+        if(id==0){
+            vec3 pivot(0,.818f,-1.66f);
+            draw(g.lamps,translate(rotate(translate(pose.model,pivot),pose.pods*.511f,vec3(1,0,0)),-pivot));
+        }
+        for(int i=0;i<4;i++){
+            mat4 wheel=translate(pose.model,lift(spec.hub(i),spec.radius+pose.travel[i]));
+            if(i<2)wheel=rotate(wheel,-pose.steering,up);
+            wheel=rotate(wheel,-pose.spin,vec3(1,0,0));
+            if(!(i&1))wheel=glm::scale(wheel,vec3(-1,1,1));
+            draw(g.wheel,wheel);
+        }
+    }
 }
 void Renderer::atmosphere(const Frame& f){
     bool smoke=f.fire.w>0&&length(f.view.eye-vec3(f.fire))<42.f;
@@ -343,13 +504,24 @@ void Renderer::render(const Frame& f){
         if(length(sites[i].center-plane(v.eye))<length(sites[nearest].center-plane(v.eye)))nearest=i;
     }
     roomStart=Interior::start(world().houses[nearest]);
-    visibility[nearest].bind(13);
+    roomScale=vec3(1)/Interior::meters();
+    visibility[nearest].bind(13);interiorVessel=-1;
+    for(int i=0;i<int(world().fleet.size());++i){
+        auto& vessel=world().fleet[i];
+        auto grid=vessel.grid();
+        auto delta=abs(v.eye-grid.origin-grid.meters()*.5f);
+        if(i!=f.hiddenVessel&&all(lessThan(delta,grid.meters()*.5f+vec3(6.f)))){
+            roomStart=grid.origin;roomScale=vec3(1)/grid.meters();
+            vessels[i].light.bind(13);interiorVessel=i;
+            break;
+        }
+    }
     glDisable(GL_BLEND);glDisable(GL_CULL_FACE);glEnable(GL_DEPTH_TEST);glDepthMask(GL_TRUE);glDepthFunc(GL_LESS);
     shade.bind();
     glClear(GL_DEPTH_BUFFER_BIT);
     glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(1.25f,1.8f);
     if(!f.aerial||v.eye.y<190.f){
-        collect(f,true);drawWorld(f,true,false);drawWorld(f,true,true);
+        collect(f,true);drawWorld(f,true,false);drawCars(f,true,false);drawVessels(f,true,false);drawWorld(f,true,true);
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
     scene.bind();shade.depth.bind(6);
@@ -358,16 +530,40 @@ void Renderer::render(const Frame& f){
     gatherGround(f);
     send(terrain,f);
     for(int i=0;i<12;++i)terrain.set("uTrace["+std::to_string(i)+"]",f.trace[i]);
+    for(int i=0;i<int(cars.size());++i){
+        const auto& car=f.vehicles[i];
+        auto center=f.showCars?plane(car.center()):vec2(3000);
+        terrain.set("uCarGround["+std::to_string(i)+"]",vec4(center,car.model[0].x,car.model[0].z));
+    }
+    vec4 pad(0);
+    for(size_t i=0;i<landings.size();++i)if(distance(landings[i],plane(v.eye))<55.f&&f.hiddenVessel!=int(i)+1){
+        pad=vec4(landings[i],launchLength[i]*.5f,i==1?-1.f:1.f);break;
+    }
+    terrain.set("uSkids",pad);
+    // Small occluders fall below one sun-shadow texel. Reconstruct their
+    // contact patch on the actual ground, including after a pickup.
+    int litter=0;
+    if(!f.aerial&&quality>0)world().around(plane(v.eye),5.2f,[&](const Prop& o){
+        if(litter>=7||o.type<Nut||distance(v.eye,o.pos())>=5.21f)return;
+        if(f.collected&&o.id>=0&&size_t(o.id)<f.collected->size()&&(*f.collected)[o.id]>f.elapsed)return;
+        float r=o.type==WoodCone?.184f:o.type==Fungus?.156f:o.type==Acorns?.114f:o.type==Berries?.321f:
+                o.type==BrackenFan?.433f:o.type==Nut?.186f:o.type==DriftRoot?.574f:0;
+        if(!r)return;
+        vec2 q=plane(o.pos());
+        if(o.type==WoodCone)q+=rotate2(vec2(.082f,.048f)*o.model.size.x,o.model.origin.w);
+        terrain.set("uSprig["+std::to_string(litter++)+"]",vec4(q,r*o.model.size.x,o.type==BrackenFan?.36f:.616f));
+    });
+    terrain.set("uSprigs",litter);
     for(auto& d:ground)patch.draw(stats,d);
     collect(f,false);
-    drawWorld(f,false,false);drawWorld(f,false,true);
+    drawWorld(f,false,false);drawCars(f,false,false);drawVessels(f,false,false);drawWorld(f,false,true);
     glDepthFunc(GL_LEQUAL);
     send(sky,f);
     float t=tan(radians(v.fov)*.5f);
     sky.set("uFront",v.front);sky.set("uRight",v.right*(t*v.aspect));sky.set("uTop",v.top*t);flat();
     glDepthFunc(GL_LESS);
     glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-    send(sea,f);
+    send(sea,f);sea.set("uMooring",f.hiddenVessel==0?vec2(-5000):mooring);
     for(int i=0;i<6;i++)sea.set("uRipples["+std::to_string(i)+"]",f.ripples[i]);
     vec2 p=plane(v.eye);
     float a=f.aerial?10.f:1.f;
@@ -376,6 +572,9 @@ void Renderer::render(const Frame& f){
         vec3 pos=lift(springs[i],world().land.levels[i]);
         if(length(pos-v.eye)<500.f&&Frustum(v.vp).visible(pos,10))pond.draw(stats,Instance(pos,0,vec3(7.12f,1.f,5.23f),1.f));
     }
+    drawCars(f,false,true);
+    glDepthMask(GL_FALSE);
+    drawVessels(f,false,true);
     atmosphere(f);
     glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,width,height);
     finish.use();scene.color.bind(10);scene.depth.bind(11);

@@ -1,4 +1,5 @@
 #include "world.hpp"
+#include "vehicle.hpp"
 
 namespace isle {
 void Island::build(const Storage& files){
@@ -11,7 +12,24 @@ void Island::build(const Storage& files){
         h.base=land.at(h.site.center);
         construct(h);
     }
+    ruins={};fleet={};
     grow();
+    coastline();
+    gradeTrack();
+    buildRuins();
+    understory();
+    prepareBerths();
+    buildFleet();
+    // Keep the pull-offs clear without disturbing the generation
+    // order or changing ids of resources in existing expeditions.
+    for(auto& c:cells){
+        auto& a=c.props;
+        a.erase(std::remove_if(a.begin(),a.end(),[](const Prop& o){
+            if(o.type<Thorn||o.type>LeafFall)return false;
+            for(auto park:parking)if(length(plane(o.pos())-park.center)<5.2f)return true;
+            return false;
+        }),a.end());
+    }
     for(int z=0;z<cellsZ;++z)for(int x=0;x<cellsX;++x){
         Cell& c=cells[z*cellsX+x];
         if(c.props.empty())continue;
@@ -29,6 +47,19 @@ float Island::ground(vec2 p,float before,float step)const{
             if(y<=before+step&&y>best)best=y;
         }
     }
+    for(const auto& site:ruins)if(site.near(p)){
+        for(auto& f:site.floors)if(f.contains(p,.028f)){
+            float y=f.y(p);
+            if(y<=before+step)best=max(best,y);
+        }
+    }
+    for(const auto& v:fleet)if(v.near(p)){
+        for(auto& d:v.floors)if(d.contains(p,.022f)){
+            float y=d.y(p);
+            if(y<=before+step)best=max(best,y);
+        }
+    }
+    if(length(p-headland)<3.53f)best=max(best,towerTread(p-headland,before,step));
     around(p,6,[&](const Prop& o){
         if(o.type<Rock||o.type>Shale||o.radius<=0)return;
         vec2 q=rotate2(p-plane(o.pos()),-o.model.origin.w);
@@ -64,6 +95,21 @@ bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam)const{
             if(y>bottom+(cam?.04f:jumpStep+.04f)&&y<bottom+h+.12f)return true;
         }
     }
+    for(const auto& site:ruins)if(site.near(p)){
+        for(auto& w:site.walls)if((!cam||w.camera)&&w.intersects(p,bottom,h,r))return true;
+        for(auto& f:site.floors)if(f.contains(p,.02f)){
+            float y=f.y(p);
+            if(y>bottom+(cam?.041f:jumpStep+.04f)&&y<bottom+h+.12f)return true;
+        }
+    }
+    for(const auto& vessel:fleet)if(vessel.near(p)){
+        for(const auto& w:vessel.walls)if((!cam||w.camera)&&w.intersects(p,bottom,h,r))return true;
+        for(const auto& f:vessel.floors)if(f.contains(p,.009f)){
+            float surface=f.y(p);
+            if(surface>bottom+(cam?.036f:jumpStep+.017f)&&surface<bottom+h+.117f)return true;
+        }
+    }
+    if(length(p-headland)<4.64f&&towerBarrier(p-headland,bottom,h,r,cam))return true;
     bool hits=false;
     around(p,7,[&](const Prop& o){
         if(hits||o.radius<=0)return;
@@ -233,6 +279,15 @@ void Island::detail(PlantPatch& patch,int x,int z)const{
         vec2 p=vec2(x,z)*12.f+vec2(dx,dz);
         float y=land.at(p);if(y<-.45f||land.depth(p)>.012f)continue;
         vec4 m=land.soil(p);
+        bool onPad=false;
+        for(auto pad:landings){
+            vec2 q=abs(p-pad);
+            onPad|=q.x<6.05f&&q.y<6.23f;
+        }
+        if(onPad||(abs(p.x-mooring.x)<1.82f&&p.y>mooring.y-32.f&&p.y<mooring.y))continue;
+        vec2 keep=abs(p-headland);
+        if(keep.x<17.9f&&keep.y<9.3f)continue;
+        if(abs(p.x-ravine.x)<3.6f&&abs(p.y-ravine.y)<52.f)continue;
         float amount=m.z,overgrown=0;
         for(const auto& h:houses){
             bool villa=h.site.villa;
@@ -259,6 +314,12 @@ void Island::detail(PlantPatch& patch,int x,int z)const{
             if(type==Fan)s*=.62f;
             if(m.y>.4f)s*=mix(.58f,1.11f,ramp(.05f,.54f,overgrown));
             if(i%2==0&&type==Tuft)s*=.64f;
+        }
+        float clearance=7.f;
+        for(auto& site:parking)clearance=min(clearance,length(p-site.center));
+        if(type>=Thorn&&type<Branch){
+            if(clearance<3.7f)continue;
+            s*=mix(.18f,1.f,ramp(3.7f,5.48f,clearance));
         }
         vec3 loc=lift(p,y+(type<Thorn?-.02f:type>=Branch?.02f:-.055f));
         vec3 size=vec3(s);

@@ -70,6 +70,31 @@ void main(){
         base*=mix(vec3(.57,.64,.62),vec3(1.),smoothstep(.04,.92,p.y));
         gloss+=.47*(1.-smoothstep(.1,1.24,p.y));
     }
+    if(mat>=81.&&mat<=98.){
+        // Surface gradient bump mapping. Preserve the original tile at full
+        // resolution and derive relief directly in its world tangents.
+        float relief=dot(base,vec3(.264,.611,.125));
+        vec3 px=dFdx(p),py=dFdy(p),sx=cross(py,n),sy=cross(n,px);
+        float det=dot(px,sx);
+        vec3 grad=sign(det)*(sx*dFdx(relief)+sy*dFdy(relief))/max(abs(det),1.e-9);
+        float height=mat<93.?(mat==85.||mat==86.?.018:.032):.0013;
+        grad*=height*(1.-smoothstep(11.,43.,vDist));
+        n=normalize(n-grad*min(1.,.54/max(.0001,length(grad))));
+        if(mat<93.){
+            vec2 uv=vec2(p.x+.623*p.z,p.y-.28*p.x+.243*p.z);
+            vec3 speckles=texture(uNoise,uv*.076).rgb;
+            float moss=smoothstep(.418,.757,.41*speckles.g+.403*speckles.b+.187*speckles.r);
+            float damp=1.-smoothstep(.344,2.44,p.y);
+            base*=mix(vec3(1.06,1.029,1.02),vec3(.671,.782,.51),moss*(mat>=85.&&mat<=86.?.47:.87));
+            base*=.921+.166*speckles.b;
+            base*=mix(vec3(1.),vec3(.48,.55,.54),damp);
+            gloss+=damp*.539;
+            ao*=mix(.84,1.,smoothstep(.122,.43,relief));
+        }else if(mat==96.){
+            gloss=.472;
+            trans=.21;
+        }else if(mat==94.||mat==97.){trans=.514;gloss=.079;}
+    }
     if(mat==21.||mat==22.||mat==43.)gloss+=.37;
     if(mat>=99.){
         // Numeric material ids above the surface bank are reserved for the actor.
