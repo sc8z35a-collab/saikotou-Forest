@@ -4,7 +4,9 @@
 
 [Android 版をダウンロード（23.43 MB）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/codex/island-survival/distribution/Saikotou-Forest.apk)　·　[SHA-256](distribution/SHA256SUMS)
 
-[漂着シーンを見る（24 秒、音声あり）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/codex/island-survival/docs/arrival.mp4)
+[漂着シーン（24 秒）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/codex/island-survival/docs/arrival.mp4)　·　[浜から木造家屋の中へ（24 秒）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/codex/island-survival/docs/walk.mp4)
+
+どちらもゲーム本体を PC で描画した音声付きの映像です。歩行映像では移動と視点操作のタッチ入力を再現しています。
 
 ![沖合から見た島](docs/screens/island.jpg)
 
