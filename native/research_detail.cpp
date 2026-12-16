@@ -50,9 +50,9 @@ void Builder::grill(vec3 p,vec3 n,float w,float h,int art,int count){
 void Builder::gauge(vec3 p,vec3 n,float r,float angle){
     vec3 u=horizontal(n);
     auto arc=[&](float a){return r*(u*sin(a)+up*cos(a));};
-    line(p,p+n*(r*.416f),r,Carbon,ink,24,true);
-    vec3 face=p+n*(r*.432f);
-    line(face-n*.006f,face,r*.931f,Gel,ivory,26,true);
+    line(p,p+n*(r*.342f),r,Carbon,ink,24,true);
+    vec3 face=p+n*(r*.477f);
+    line(face-n*(r*.157f),face,r*.931f,Gel,ivory,26,true);
     ring(face,n,r*.94f,r*.068f,Chrome,chrome,22,5);
     // The scale, hub, needle and its short counterbalance have different
     // depths. Keep hash lengths large enough to resolve at arm's length.
@@ -244,6 +244,31 @@ void Builder::shaftDetail(){
             vec3 c(-2.796f,5.946f*j+2.917f,s*1.19f);
             plate(c,-Z*.461f,up*5.926f,finish(11,5),nickel,X);
         }
+        box({3.674f*s,4.734f,-2.493f},{1.512f,3.395f,.219f},Bedrock,cement);
+        for(float v:signs){
+            float y=v<0?0.f:travel;
+            vec3 n=Z*v;
+            vec3 base(s*2.745f,y,v*2.709f);
+            box(base+up*.154f,{2.677f,.287f,.088f},Carbon,graphite);
+            for(int j=0;j<3;++j){
+                vec3 q=base+up*(.773f+j*.903f)+X*(s*.361f);
+                plate(q,X*(1.421f*v),up*.894f,finish(14,j==1?3:1,EnamelPanel),vec3(.934f),n);
+                for(float k:signs){
+                    vec3 rivet=q+X*(.645f*k)+up*.397f;
+                    fastener(rivet+n*.01f,n,.024f);
+                }
+            }
+            for(float k:signs){
+                vec3 p=base+X*(s*(.361f+k*.748f));
+                box(p+up*1.57f,{.082f,3.126f,.176f},Titanium,gunmetal);
+                line(p+n*.091f+up*.433f,p+n*.091f+up*2.846f,.021f,Chrome,nickel);
+            }
+            inset(base+X*(s*.37f)+up*.873f+n*.024f,n,.724f,.771f,
+                  finish(12,6),.073f,gunmetal);
+            grill(base+X*(s*.37f)+up*2.291f+n*.019f,n,.941f,.473f,finish(17,7),6);
+            box({2.739f*s,y+3.167f,v*2.702f},{2.741f,.217f,.242f},Satin,storm);
+            box({2.861f*s,y+3.096f,v*2.842f},{2.017f,.079f,.048f},Warm,amber);
+        }
         vec3 p(s*2.131f,1.523f,-2.705f);
         inset(p,-Z,.527f,.911f,finish(12,7),.061f,steel);
     }
@@ -311,7 +336,7 @@ void Builder::roomDetail(Type t){
         vec3 p(-10.664f+float(i)*.486f,1.719f,.307f);
         inset(p,Z,.456f,1.031f,finish(18,(int(t)+i)%8,EnamelPanel),.114f,nickel);
     }
-    plate({11.131f,2.026f,4.903f},Z*2.143f,up*1.253f,finish(11,3),vec3(.813f),-X);
+    plate({11.401f,2.026f,4.903f},Z*2.143f,up*1.253f,finish(11,3),vec3(.813f),-X);
     grill({10.032f,.838f,4.911f},-X,1.644f,.421f,finish(7,1),5);
     inset({10.073f,.332f,4.911f},-X,1.641f,.362f,finish(12,3),.053f,gunmetal);
     if(rest||sterile){

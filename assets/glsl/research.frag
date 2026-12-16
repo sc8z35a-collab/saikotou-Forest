@@ -3,7 +3,10 @@ in vec3 vP,vN,vTex,vTint,vLocal;
 flat in vec2 vAxis;
 flat in float vNumber;
 in float vAccess;
-uniform sampler2D uProbe,uAtlas,uContact;
+uniform sampler2D uProbe,uAtlas,uContact,uMirror;
+uniform vec4 uReflection;
+uniform sampler2D uTransfer;
+in vec2 vPatch;
 uniform vec4 uField;
 uniform sampler2DArray uTiles;
 uniform int uArea;
@@ -62,6 +65,94 @@ float digit(vec2 q,int value){
     if((bits&32)!=0)a+=bar(q-vec2(-.177,.189),vec2(0.,.125));
     if((bits&64)!=0)a+=bar(q,vec2(.145,0.));
     return sat(a);
+}
+// Individual instrument channels are mounted on the world-space consoles.
+// The console displays are decorative. They never track the player's route.
+vec3 telemetry(int ch,vec2 uv,vec3 tint){
+    float seq=float(ch+1);
+    vec2 p=uv-.5;
+    vec2 width=fwidth(uv);
+    float aa=clamp(max(width.x,width.y)*.66,.001,.063);
+    vec3 cold=vec3(.214,.734,1.041),amber=vec3(1.18,.625,.14);
+    vec3 green=vec3(.227,.926,.694),red=vec3(1.083,.261,.116);
+    vec3 ink=ch%5==0?green:ch%3==0?amber:cold;
+    vec3 mainColor=ink*.71+.163*tint;
+    float time=uNow*.627+seq;
+    vec3 c=vec3(.023,.052,.079);
+    vec2 steps=abs(fract(uv*vec2(28.,16.))-.5);
+    c+=ink*.059*hair(min(steps.x,steps.y),.009,aa*9.);
+    c+=mainColor*hair(abs(p.y)-.409,.002,aa)*.594;
+    for(int i=0;i<3;i++){
+        vec2 at=vec2(-.453+.031*float(i),-.453);
+        c+=mainColor*box2(p-at,vec2(.009,.017),aa);
+    }
+    c+=ink*.377*box2(p+vec2(.222,.453),vec2(.12,.012),aa);
+    int index=ch+1;
+    float led=digit((p-vec2(.428,-.454))*vec2(27.,15.),index/10)
+             +digit((p-vec2(.458,-.454))*vec2(27.,15.),index%10);
+    c+=mainColor*led;
+    if(ch==0||ch==6||ch==8){
+        // Orthographic terminator and the orbital planes around it.
+        vec2 q=(p+vec2(.074,.0))*vec2(1.732,1.);
+        float rr=length(q);
+        vec3 n=vec3(q/.242,sqrt(max(.001,1.-sq(rr/.242))));
+        if(rr<.242){
+            vec2 globe=vec2(atan(n.z,n.x)*.218+time*.009,asin(clamp(n.y,-1.,1.))*.265);
+            vec3 cloud=textureLod(uNoise,globe,1.).rgb;
+            float land=smoothstep(.484,.613,cloud.r*.561+.467*cloud.g);
+            vec3 shade=mix(vec3(.036,.164,.329),vec3(.349,.597,.465),land);
+            shade=mix(shade,vec3(.841,.913,.93),smoothstep(.582,.781,cloud.b));
+            float light=sat(dot(n,normalize(vec3(.578,-.62,.25))));
+            c+=shade*(.166+.932*light)+cold*.48*pow(1.-sat(n.z),3.);
+        }
+        c+=hair(rr-.243,.0017,aa*1.217)*cold*.66;
+        for(int i=0;i<3;i++){
+            float a=float(i)*1.871+seq*.362;
+            vec2 d=mat2(cos(a),sin(a),-sin(a),cos(a))*q;
+            float b=time*(.53+.136*float(i));
+            vec2 size=vec2(.389,.134+.052*float(i));
+            vec2 satellite=size*vec2(cos(b),sin(b));
+            float visibility=step(.242,rr)+step(rr,.242)*step(.0,d.y);
+            vec3 tone=i==0?amber:i==1?cold:green;
+            c+=tone*(.59*hair(length(d/size)-1.,.004,aa*4.9)+
+                1.17*box2(d-satellite,vec2(.012),aa))*visibility;
+        }
+    }else if(ch==2||ch==5||ch==7||ch==11){
+        for(int j=0;j<3;j++){
+            float i=float(j),y=-.247+.247*i;
+            float t=uv.x*(17.+seq*1.513)+time*(i+1.);
+            float wave=.044*cos(t*.677-i)+.026*sin(t*1.959+i)+.029*sin(t);
+            vec3 tone=j==0?green:j==1?amber:cold;
+            c+=tone*(hair(p.y-y-wave,.003,aa)*.714+.141*hair(p.y-y,.001,aa))*step(abs(p.x),.332);
+            c+=tone*box2(p-vec2(-.414,y),vec2(.03,.015),aa);
+            c+=tone*.588*box2(p-vec2(-.413,y+.051),vec2(.04,.007),aa);
+        }
+    }else if(ch==3||ch==9){
+        c+=scope(14,vec2((p.x+.093)*1.73,p.y)+.5,ink)*.811*step(abs(p.y),.392)*step(abs(p.x+.093),.34);
+    }else if(ch==1||ch==10){
+        c+=scope(25,p+vec2(.411,.5),ink)*.845*step(abs(p.y),.385)*step(abs(p.x+.089),.337);
+    }else{
+        // Frequency bins, peak hold and a diagnostic threshold.
+        vec2 a=p+vec2(.062,0.);
+        float freq=floor(a.x*52.)/52.;
+        float height=-.041+.081*sin(freq*37.+time)+.037*cos(freq*73.-time*.366)
+                         -.291*exp(-122.*sq(freq+.096));
+        vec3 tone=mix(cold,red,smoothstep(.041,.249,-height));
+        c+=tone*(.76*step(height,a.y)*step(a.y,.313)*step(.182,fract(a.x*52.))
+                   +hair(a.y-height+.04,.005,aa))*step(abs(a.x),.342);
+        c+=amber*hair(a.y+.263,.003,aa)*step(abs(a.x),.342);
+    }
+    if(ch!=2&&ch!=5&&ch!=7&&ch!=11){
+        for(int i=0;i<6;i++){
+            float v=float(i);
+            vec2 q=p-vec2(.384,-.291+.1173*v);
+            c+=mainColor*(.413*box2(q,vec2(.064,.007),aa)+box2(q+vec2(.016,.028),vec2(.046,.011),aa));
+            c+=(i%3==0?amber:green)*box2(q+vec2(-.077,.023),vec2(.008,.02),aa);
+        }
+    }
+    float w=fract(uv.y*136.);
+    c*=.91+.084*smoothstep(.182,.307,w);
+    return mix(c,vec3(.059,.14,.197),smoothstep(.026,.098,aa));
 }
 vec3 elevator(vec2 uv){
     vec2 q=(vec2(uv.x,1.-uv.y)-.5)*vec2(2.63,1.187);
@@ -133,6 +224,7 @@ vec3 veil(vec3 c,float d){
     return mix(c,endColor,max(.824*dust,smoothstep(uRange*.66,uRange,d)));
 }
 void main(){
+    if(uReflection.w<0.&&vP.y<uReflection.z+.027)discard;
     int raw=int(vTex.z+.5),m=raw%100;
     vec3 p=vP,n=normalize(vN),eye=uEye-vP;
     float d=max(.001,length(eye));
@@ -157,9 +249,10 @@ void main(){
         vec3 color=tint*(m==51?beat*1.47:m==12?.949:1.169);
         outColor=vec4(veil(color,d),1.);return;
     }
-    if(m==13||m==14||m==25||m==34||m==37||m==56){
+    if(m==13||m==14||m==25||m==34||m==37||m==56||m==68){
         vec3 c;
         if(m==37){if(length(vTex.xy-.5)>.502)discard;c=planet(vTex.xy,tint);}
+        else if(m==68)c=telemetry(raw/100-1,vTex.xy,tint);
         else if(m==56)c=elevator(vTex.xy);
         else if(m==34)c=mix(planet(vTex.xy,tint),scope(13,vTex.xy,tint),.19);
         else c=scope(m,vTex.xy,tint);
@@ -373,7 +466,21 @@ void main(){
             float beam=exp(-abs(abs(vLocal.z-28.)-18.723)*.141);
             lightColour*=.617+.712*beam;
         }
-        vec3 c=tint*tint*ao*normalLight*zone*lightColour*(.423+.642*pulse);
+        vec3 incident=normalLight*zone*lightColour*(.423+.642*pulse);
+        if(vPatch.x>0.){
+            vec2 field=textureLod(uTransfer,vPatch,0.).rg;
+            float flux=2.*sq(1.01594*field.r);
+            float temperature=2.02381*field.g-1.;
+            vec3 kelvin=vec3(1.018+.281*temperature,1.006-.028*abs(temperature),1.004-.362*temperature);
+            float energy=pow(max(.011,flux),.818);
+            float gain=uArea==8?1.387:duct?1.196:1.053;
+            vec3 areaLight=kelvin*energy*gain*mix(lightColour,vec3(1.),.708);
+            // Retain the geometric response of very small features and
+            // bring back the high-resolution contact field under the kit.
+            incident=mix(incident,areaLight,isGround?.816:.694);
+            ao=mix(ao,sqrt(ao),isGround?.314:.37);
+        }
+        vec3 c=tint*tint*ao*incident;
         vec3 lamp=uLamp.xyz-p;
         c+=tint*tint*vec3(3.46,2.21,.961)*uLamp.w*(.31+.69*sat(dot(n,normalize(lamp))))/(.743+dot(lamp,lamp));
         float contact=1.-smoothstep(0.,.728,length((p-uHero)*vec3(1.02,1.7,.787)));
@@ -385,6 +492,19 @@ void main(){
             float led=max(.0,abs(vLocal.z)-3.177)+max(.0,.946-abs(vLocal.z));
             vec3 off=vec3(abs(vLocal.x)-w,vLocal.y-3.88,led);
             c+=vec3(.124,.202,.303)*(.41+.856*tint)/(.733+dot(off,off)*1.66);
+        }
+        if(uReflection.w>0.&&isGround&&abs(p.y-uReflection.z)<.029){
+            float polish=m==28?.793:m==39?.459:m==48?.164:m==26?.289:.091;
+            float s=sat(polish*(.76+.29*noise.g+.17*scratch));
+            float film=(.053+.297*fresnel)*s;
+            vec2 uv=gl_FragCoord.xy*uReflection.xy;
+            // Blur rougher finishes before filtering, independent of the
+            // phone's display density. Scratches break up reflected strips.
+            vec2 drift=vec2(n.x-.006,n.z+.003)*.027+(grain.gb-.5)*.0023;
+            float mip=clamp(3.02-2.48*s+.48*noise.b+.147*log2(1.+d),.414,4.);
+            vec3 bounce=textureLod(uMirror,uv+drift,mip).rgb;
+            float hotspot=smoothstep(.59,.94,luminance(bounce));
+            c=mix(c,bounce*bounce*max(.211,visibility)*(1.08+2.8*hotspot),film);
         }
         result=sqrt(max(c,vec3(0.)));
         if(m==36)result+=vec3(.017,.224,.193);

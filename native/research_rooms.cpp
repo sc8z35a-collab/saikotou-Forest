@@ -132,7 +132,8 @@ void Builder::desk(vec3 p,float a,int count,bool seat){
     for(int i=0;i<count;i++){
         vec3 q=at({(i+.5f-count*.5f)*.784f,1.222f,.202f});
         out->box(q,{.746f,.474f,.057f},Rubber,ink,1.f,a);
-        plate(q-m[2]*.034f,-m[0]*.695f,up*.42f,i%2?MonitorBank:int(Screen),ice,-m[2]);
+        int channel=(int(abs(17.f*p.z+5.f*p.x))+i*5)%12;
+        plate(q-m[2]*.034f,-m[0]*.695f,up*.42f,68+(channel+1)*100,ice,-m[2]);
         line(q-up*.408f,q-up*.187f,.034f,Titanium,storm,9);
         out->box(q-up*.374f,{.364f,.048f,.231f},Titanium,storm,1.f,a);
     }

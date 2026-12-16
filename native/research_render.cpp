@@ -101,6 +101,52 @@ void Renderer::loadResearchFinishes(const Storage& fs){
     glCheck("research ETC2 arrays");
     glActiveTexture(GL_TEXTURE0);
 }
+void Renderer::reflectFloor(const Frame& f){
+    const auto& eye=f.view.eye;
+    // No reflection is ever reprojected across a storey, the moving
+    // hoist, or a drop into the assembly pits.
+    float y=lab::cabinDeck(plane(eye))?f.lift.floor():lab::datum.y;
+    if(eye.y<y+.07f)y-=lab::drop;
+    if(eye.y<y+.07f||eye.y>y+7.f||f.view.front.y>.72f)return;
+    int w=min(624,max(144,scene.w/3)),h=max(96,int(w/f.view.aspect));
+    glActiveTexture(GL_TEXTURE1);
+    if(floorReflection.w!=w||floorReflection.h!=h||!floorReflection.fbo){
+        floorReflection.init(w,h);
+        floorReflection.color.bind(1);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+    }
+    floorReflection.bind();
+    glClearColor(.131f,.145f,.174f,1.f);
+    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    Frame bounce=f;
+    mat4 flip(1.f);flip[1].y=-1.f;flip[3].y=2.f*y;
+    bounce.view.eye.y=2.f*y-eye.y;
+    bounce.view.vp=f.view.vp*flip;
+    reflection=vec4(1.f/scene.w,1.f/scene.h,y,-1.f);
+    drawResearch(bounce,false,false);
+    if(f.actor){send(solid,bounce);hero.solid.draw(stats);}
+    glBindFramebuffer(GL_FRAMEBUFFER,0);
+    floorReflection.color.bind(1);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    reflection.w=1.f;
+}
+void Renderer::gatherLamps(){
+    int w=max(16,scene.w/4),h=max(16,scene.h/4);
+    glActiveTexture(GL_TEXTURE4);
+    if(veilingLight.w!=w||veilingLight.h!=h||!veilingLight.fbo){
+        veilingLight.init(w,h);
+        veilingLight.color.bind(4);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+    }
+    veilingLight.bind();
+    scatter.use();scene.color.bind(10);
+    scatter.set("uScene",10);
+    scatter.set("uPitch",vec2(.25f/w,.25f/h));
+    flat();
+    glBindFramebuffer(GL_FRAMEBUFFER,0);
+    veilingLight.color.bind(4);
+    glGenerateMipmap(GL_TEXTURE_2D);
+}
 void Renderer::drawResearch(const Frame& f,bool depth,bool glass){
     const auto station=world().station.get();
     if(!station)return;
@@ -113,7 +159,8 @@ void Renderer::drawResearch(const Frame& f,bool depth,bool glass){
     Frustum fr(depth?shadowVP:f.view.vp);
     Program& shader=depth?labDepth:laboratory;
     bool started=false;
-    const float reach=quality==0?109.f:145.f;
+    bool mirror=reflection.w<0;
+    const float reach=mirror?76.f:quality==0?109.f:145.f;
     for(size_t i=0;i<station->kits.size();++i){
         auto& k=station->kits[i];
         S kind=k.scene;
@@ -157,7 +204,7 @@ void Renderer::drawResearch(const Frame& f,bool depth,bool glass){
             }else if(shore&&d>(f.aerial?1800.f:kind==S::Float?259.f:778.f))continue;
             if(d>k.nearDistance&&glass)continue;
             visible.push_back(item);
-            if(d<k.nearDistance&&(!depth||d<37.f))near.push_back(item);
+            if(d<k.nearDistance&&(!depth||d<37.f)&&(!mirror||d<6.f))near.push_back(item);
         }
         if(visible.empty())continue;
         if(!gpu.ready){
@@ -168,7 +215,23 @@ void Renderer::drawResearch(const Frame& f,bool depth,bool glass){
                 gpu.field.load(k.fieldSize.x,k.fieldSize.y,GL_R8,GL_RED,GL_UNSIGNED_BYTE,
                                k.floorField.data(),true,false,true);
             }
-            gpu.solid.load(k.geo.solid);gpu.fine.load(k.cabin);gpu.pane.load(k.glass);gpu.ready=true;
+            gpu.solid.load(k.geo.solid);gpu.fine.load(k.cabin);gpu.pane.load(k.glass);
+            if(!k.transport.empty()){
+                glActiveTexture(GL_TEXTURE8);
+                Bytes pixels(size_t(k.lightSize.x)*k.lightSize.y*2);
+                uLongf size=pixels.size();
+                require(uncompress(pixels.data(),&size,k.transport.data(),k.transport.size())==Z_OK&&
+                        size==pixels.size(),"Corrupt research light packet");
+                gpu.flux.load(k.lightSize.x,k.lightSize.y,GL_RG8,GL_RG,GL_UNSIGNED_BYTE,pixels.data(),true);
+                vector<u16vec2> main(k.geo.solid.vertices.size(),u16vec2(0));
+                vector<u16vec2> fine(k.cabin.vertices.size(),u16vec2(0));
+                for(auto& p:k.patches){
+                    auto* uv=p.first<main.size()?main.data()+p.first:fine.data()+(p.first-main.size());
+                    uv[0]={p.x0,p.y0};uv[1]={p.x1,p.y0};uv[2]={p.x1,p.y1};uv[3]={p.x0,p.y1};
+                }
+                gpu.solid.lighting(main);gpu.fine.lighting(fine);
+            }
+            gpu.ready=true;
         }
         if(!started){
             send(shader,f,depth);
@@ -180,12 +243,16 @@ void Renderer::drawResearch(const Frame& f,bool depth,bool glass){
                 maritimeProbe.bind(15);shader.set("uProbe",15);
                 shader.set("uCarTravel",vec2(lab::travel-f.lift.position,f.lift.velocity));
                 shader.set("uRange",reach);
+                (reflection.w>0?floorReflection.color:noise).bind(1);
+                shader.set("uTransfer",8);shader.set("uMirror",1);
+                shader.set("uReflection",reflection);
             }
             started=true;
         }
         shader.set("uRoll",roll);
         shader.set("uSway",kind==S::Float?1.f:0.f);
         if(!depth){
+            (gpu.flux.id?gpu.flux:noise).bind(8);
             shader.set("uArea",k.lighting);
             shader.set("uField",k.fieldBounds);
             if(!k.floorField.empty())gpu.field.bind(14);
@@ -202,6 +269,7 @@ void Renderer::drawResearch(const Frame& f,bool depth,bool glass){
             gpu.solid.draw(stats,visible);gpu.fine.draw(stats,near);
         }
     }
+    if(started)foam.bind(8);
 }
 void Renderer::seaFeatures(const Frame& f){
     // Distance fields at the waterline, in metres. Each turbine uses its

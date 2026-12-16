@@ -62,6 +62,7 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     rain.create(files,"rain.vert","rain.frag");
     haze.create(files,"haze.vert","haze.frag");
     finish.create(files,"screen.vert","post.frag");
+    scatter.create(files,"screen.vert","scatter.frag");
     pack.create(files,"screen.vert","pack.frag");
     enamel.create(files,"car.vert","car.frag");
     carDepth.create(files,"car.vert","depth.frag");
@@ -200,7 +201,7 @@ void Renderer::resize(int w,int h,float resolution){
 }
 void Renderer::destroy(){
     for(auto p:{&solid,&leaves,&shadow,&shadowCut,&terrain,&sky,&sea,&finish,&pack,&rain,&haze})p->destroy();
-    scene.destroy();shade.destroy();
+    scene.destroy();shade.destroy();floorReflection.destroy();veilingLight.destroy();scatter.destroy();
     for(auto p:{&mats,&normals,&foliage,&skies,&heights,&soil,&ao,&noise,&foam,&kit})p->destroy();
     for(auto& row:objects)for(auto& ob:row)ob.destroy();
     for(auto& h:homes)h.destroy();
@@ -548,7 +549,10 @@ void Renderer::render(const Frame& f){
         collect(f,true);drawWorld(f,true,false);drawCars(f,true,false);drawVessels(f,true,false);drawResearch(f,true,false);drawWorld(f,true,true);
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
-    scene.bind();shade.depth.bind(6);
+    reflection=vec4(0);
+    shade.depth.bind(6);
+    if(buried&&quality==2&&scale>.604f)reflectFloor(f);
+    scene.bind();
     glClearColor(light.fog.x,light.fog.y,light.fog.z,1);
     glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
     if(buried){
@@ -611,8 +615,13 @@ void Renderer::render(const Frame& f){
     drawResearch(f,false,true);
     atmosphere(f);
     }
-    glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,width,height);
+    glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);
+    bool glare=buried&&quality>0;
+    if(glare)gatherLamps();
+    glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,width,height);
     finish.use();scene.color.bind(10);scene.depth.bind(11);
+    (glare?veilingLight.color:noise).bind(4);
+    finish.set("uGlare",4);finish.set("uInterior",glare?1.f:0.f);
     finish.set("uScene",10);finish.set("uSceneDepth",11);finish.set("uNoise",7);finish.set("uNow",f.time);
     finish.set("uPixel",vec2(1.f/scene.w,1.f/scene.h));
     finish.set("uDepth",vec2(v.nearZ,1.f-v.nearZ/v.farZ));

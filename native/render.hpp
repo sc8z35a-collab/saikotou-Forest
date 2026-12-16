@@ -66,12 +66,17 @@ struct Renderer{
     struct LabBatches {
         bool ready=false;
         GpuBatch solid,fine,pane;
-        Texture field;
+        Texture field,flux;
         vector<Instance> base,details;
-        void destroy(){solid.destroy();fine.destroy();pane.destroy();field.destroy();ready=false;}
+        void destroy(){solid.destroy();fine.destroy();pane.destroy();field.destroy();flux.destroy();ready=false;}
     };
     vector<LabBatches> facility;
-    Program laboratory,labDepth;
+    Program laboratory,labDepth,scatter;
+    Target floorReflection,veilingLight;
+    // Reciprocal screen size, elevation and pass (-1 mirror, +1 resolve).
+    vec4 reflection{0};
+    void reflectFloor(const Frame& frame);
+    void gatherLamps();
     Texture plates,labFine,labBase;
     std::array<GLint,172> labIndex{};
     void loadResearchFinishes(const Storage& files);

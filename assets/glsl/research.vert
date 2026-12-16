@@ -4,6 +4,8 @@ layout(location=2) in vec3 uv;
 layout(location=3) in vec4 tint;
 layout(location=4) in vec4 origin;
 layout(location=5) in vec4 scales;
+layout(location=6) in vec2 patchUV;
+out vec2 vPatch;
 uniform mat4 uVP;
 uniform float uNow,uRoll,uStorm,uSway;
 out vec3 vP,vN,vTex,vTint,vLocal;
@@ -26,6 +28,7 @@ void main(){
     p.xy=roll*p.xy;
     n.xy=roll*n.xy;
     vLocal=pos;
+    vPatch=patchUV;
     p.xz=rot*p.xz;
     n.xz=rot*n.xz;
     vAccess=tint.a;

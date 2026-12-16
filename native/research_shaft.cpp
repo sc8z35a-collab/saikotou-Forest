@@ -76,6 +76,8 @@ void Builder::shaft(){
     box({0,-2.247f,0},{6.319f,.49f,5.578f},Concrete,cement);
     for(float s:signs){
         box({s*3.002f,29.19f,0},{.353f,62.594f,5.317f},Concrete,cement);
+        // End plates connect the guide bed to the headwall above B1.
+        box({3.48f*s,4.529f,-2.528f},{1.182f,2.902f,.202f},Concrete,industrial);
         // Car guides, back plates, bracket pairs and lighting at each lift.
         for(float d:signs){
             vec3 p(2.294f*s,-1.89f,d*1.661f);

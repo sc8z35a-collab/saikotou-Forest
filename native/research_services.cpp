@@ -113,7 +113,19 @@ void Builder::services(Type type){
         }
         interior(false);
     }
-    box({11.242f,1.548f,4.913f},{.211f,2.879f,2.814f},Titanium,graphite);
+    box({11.508f,1.548f,4.913f},{.192f,2.879f,2.814f},Titanium,graphite);
+    for(float s:signs){
+        box({10.763f,2.976f,4.91f+s*1.384f},{1.621f,.108f,.09f},Satin,graphite);
+        line({10.624f,1.336f,4.91f+s*1.237f},{10.624f,2.932f,4.91f+s*1.237f},.031f,Chrome,steel);
+    }
+    for(float y:{1.452f,2.636f}){
+        box({11.365f,y,4.926f},{.127f,.085f,2.76f},Titanium,aluminium);
+        for(auto& pipe:lines){
+            vec3 valve(10.731f-.552f*pipe.offset,y,4.92f+pipe.offset);
+            line(valve,vec3(11.392f,y,valve.z),.018f,Titanium,steel,7);
+            line(valve-up*.024f,valve+up*.024f,pipe.radius*.556f+.016f,Chrome,steel,10,true);
+        }
+    }
     box({10.775f,.661f,4.913f},{1.371f,1.31f,2.496f},ServicePanel,industrial,true);
     box({10.064f,.867f,4.911f},{.056f,.429f,1.791f},Vent,storm);
     label({10.054f,1.224f,4.866f},Z*1.394f,up*.15f,76,-X);

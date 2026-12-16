@@ -63,7 +63,7 @@ public:
     void destroy(){if(name)glDeleteProgram(name);name=0;}
 };
 class GpuBatch{
-    GLuint vao=0,vbo=0,ibo=0,inst=0;
+    GLuint vao=0,vbo=0,ibo=0,inst=0,lightmap=0;
     GLsizei count=0;
     void allocate(){
         glGenVertexArrays(1,&vao);glBindVertexArray(vao);
@@ -91,6 +91,15 @@ public:
         glBufferData(GL_ARRAY_BUFFER,sizeof(Vertex)*g.vertices.size(),g.vertices.data(),hint);
         glBufferData(GL_ELEMENT_ARRAY_BUFFER,sizeof(uint32_t)*g.indices.size(),g.indices.data(),hint);
     }
+    void lighting(const vector<u16vec2>& coords){
+        if(!vao||coords.empty())return;
+        glBindVertexArray(vao);
+        if(!lightmap)glGenBuffers(1,&lightmap);
+        glBindBuffer(GL_ARRAY_BUFFER,lightmap);
+        glBufferData(GL_ARRAY_BUFFER,sizeof(u16vec2)*coords.size(),coords.data(),GL_STATIC_DRAW);
+        glEnableVertexAttribArray(6);
+        glVertexAttribPointer(6,2,GL_UNSIGNED_SHORT,GL_TRUE,sizeof(u16vec2),nullptr);
+    }
     void draw(Counters& stat,const Instance* m,int n)const{
         if(!count||!n)return;
         glBindVertexArray(vao);glBindBuffer(GL_ARRAY_BUFFER,inst);
@@ -101,8 +110,8 @@ public:
     void draw(Counters& stat,const vector<Instance>& m)const{draw(stat,m.data(),int(m.size()));}
     void draw(Counters& stat,Instance m=Instance())const{draw(stat,&m,1);}
     void destroy(){
-        if(vao){glDeleteVertexArrays(1,&vao);GLuint v[]={vbo,ibo,inst};glDeleteBuffers(3,v);}
-        vao=vbo=ibo=inst=0;
+        if(vao){glDeleteVertexArrays(1,&vao);GLuint v[]={vbo,ibo,inst,lightmap};glDeleteBuffers(4,v);}
+        vao=vbo=ibo=inst=lightmap=0;
     }
 };
 struct GpuModel{

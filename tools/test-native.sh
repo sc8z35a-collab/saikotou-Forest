@@ -52,14 +52,19 @@ precincts)
     "$build/probes" "$out/views.ppm" precincts
     magick "$out/views.ppm" -strip -quality 91 assets/world/precincts.webp
     ;;
-bake-lab)
+bake-lab|bake-transfer|bake-contact)
     # Optional offline dependency, not linked to the Android or game targets.
     extra=()
     if [[ -n "${EMBREE_INCLUDE:-}" ]];then extra+=(-I"$EMBREE_INCLUDE");fi
-    "$cxx" "${flags[@]}" -O3 -fopenmp "${extra[@]}" tools/bake-research.cpp "${objects[@]}" \
-        -lz "${WEBP_LINK:--lwebp}" "${EGL_LINK:--lEGL}" -lGLESv2 "${EMBREE_LINK:--lembree4}" -o "$build/bake-research"
-    OMP_NUM_THREADS="${OMP_NUM_THREADS:-2}" "$build/bake-research" "$out/bounce.bin"
-    cp "$out/bounce.bin" assets/world/bounce.bin
+    bake() {
+        local src="$1" file="$2"
+        "$cxx" "${flags[@]}" -O3 -fopenmp "${extra[@]}" "tools/$src.cpp" "${objects[@]}" \
+            -lz "${WEBP_LINK:--lwebp}" "${EGL_LINK:--lEGL}" -lGLESv2 "${EMBREE_LINK:--lembree4}" -o "$build/$src"
+        OMP_NUM_THREADS="${OMP_NUM_THREADS:-2}" "$build/$src" "$out/$file"
+        cp "$out/$file" "assets/world/$file"
+    }
+    if [[ "$mode" != bake-transfer ]];then bake bake-research bounce.bin; fi
+    if [[ "$mode" != bake-contact ]];then bake bake-transfer irradiance.bin; fi
     ;;
 test)
     python3 tools/check_materials.py

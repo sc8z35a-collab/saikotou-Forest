@@ -13,7 +13,7 @@ void Builder::turntable(vec3 p,float r){
         float a=j*tau/12;
         vec3 q=p+forward(a)*(.919f*r)+up*.963f;
         out->box(q,{.419f,.092f,.272f},Satin,aluminium,1.33f,a);
-        out->box(q+up*.049f,{.386f,.021f,.192f},Screen,ice,1.33f,a);
+        plate(q+up*.057f,lateral(a)*.389f,forward(a)*.191f,68+100*(j+1),ice,up);
         if(j%3)chair(p+forward(a)*(r+.698f),a+pi+.109f);
     }
 }
@@ -64,13 +64,32 @@ void Builder::capsule(vec3 p,float k){
         vec3 l=pos(height[i],width[i],a),r=pos(height[i],width[i],b);
         vec3 c=pos(height[i+1],width[i+1],b),d=pos(height[i+1],width[i+1],a);
         bool gap=j>=15&&j<=24&&i>=3&&i<=4;
-        if(!gap)face(l,r,c,d,i<2||i>6?Titanium:i==5?Carbon:Gel,
-            i<2||i==5?graphite:(j%5==0?vec3(.792f):alabaster));
+        if(!gap){
+            bool insulation=i==1||i==6;
+            int material=insulation?finish(8,1,PadPanel):i==0||i==7?Titanium:
+                        i==2?finish(14,j%5==0?3:1):i==5?finish(16,2):finish(9,2,EnamelPanel);
+            face(l,r,c,d,material,i==0||i==5?graphite:i==2?vec3(1.228f):j%5==0?vec3(.877f):vec3(1.121f));
+            if(i==3&&j%5==0){
+                vec3 normal=safe(cross(r-l,d-l));
+                vec3 anchor=(l+d)*.5f;
+                line(anchor,anchor+normal*.129f,.128f,Titanium,steel,12,true);
+                line(anchor+normal*.114f,anchor+normal*.147f,.084f,Carbon,seal,10,true);
+            }
+        }
         if(j%5==0&&i>=2)line(l,d,.028f*k,Titanium,steel,6);
         if(i==3||i==5)line(l,r,.023f*k,Chrome,steel,6);
     }
     auto c=[&](float y){return pos(y,0,0);};
     line(c(.423f),c(1.169f),2.173f*k,Carbon,storm,32,true);
+    for(float side:signs){
+        vec3 frame=p+vec3(side*2.781f,2.691f,-.19f)*k;
+        plate(frame,-X*(.396f*k),up*(4.891f*k),finish(6,3),pale,-Z);
+        vec3 reel=frame+up*(1.036f*k);
+        line(reel,reel-Z*.367f,.301f,Titanium,steel,16,true);
+        ring(reel-Z*.354f,Z,.264f,.046f,Paint,yellow,19,4);
+        line(reel-Z*.359f,reel-Z*.44f,.099f,Chrome,steel,12,true);
+        inset({frame.x,.287f,p.z-2.811f*k},-Z,.501f,.346f,finish(10,7),.028f,graphite);
+    }
     line(c(4.264f),c(4.617f),.779f*k,Titanium,storm,19,true);
     ring(c(4.611f),up,.717f*k,.063f*k,Chrome,aluminium,27);
     for(float s:signs){
@@ -137,8 +156,9 @@ void Builder::benches(Type t){
             for(int j=0;j<3;j++)for(int i=0;i<2;i++){
                 vec3 c(s*(1.265f+2.443f*j),2.37f+1.431f*i,d-.258f);
                 box(c,{2.458f,1.453f,.124f},Carbon,ink);
-                plate(c-Z*.077f,-X*2.344f,up*1.348f,j==1?(i?int(MonitorBank):int(Flight)):i?int(Dial):int(Screen),
-                      j==1?ice:vec3(.416f,.669f,.934f),-Z);
+                int mode=(s>0?0:3)+i*6+j;
+                plate(c-Z*.077f,-X*2.344f,up*1.348f,68+(1+mode)*100,
+                      j==1?ice:vec3(.563f,.863f,1.066f),-Z);
             }
             for(int i=0;i<3;i++)rack({s*(8.103f+.929f*i),0,d-1.047f},0,0);
         }

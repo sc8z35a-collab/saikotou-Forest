@@ -183,5 +183,34 @@ void Research::applyLighting(const Storage& disk){
         }
     }
     require(cursor==size,"Trailing laboratory illumination data");
+
+    // A separate packet of direct and reflected illumination per kit.
+    // Keep each packet compressed until demand-load on the rendering thread.
+    raw=disk.read("world/irradiance.bin");size=raw.size();cursor=0;
+    uint32_t start[2];
+    std::memcpy(start,read(sizeof(start)),sizeof(start));
+    require(start[0]==0x3149524c&&start[1]==kits.size(),"Bad light transfer version");
+    for(auto& k:kits){
+        uint32_t meta[5];
+        std::memcpy(meta,read(sizeof(meta)),sizeof(meta));
+        size_t vertices=k.geo.solid.vertices.size()+k.cabin.vertices.size();
+        require(meta[0]==vertices&&meta[1]<=2048&&meta[2]<=2048&&meta[3]<=vertices/4,
+                "Incompatible light transfer mesh");
+        k.lightSize={meta[1],meta[2]};
+        k.patches.resize(meta[3]);
+        if(meta[3]){
+            size_t n=meta[3]*sizeof(lab::LightPatch);
+            std::memcpy(k.patches.data(),read(n),n);
+            for(const auto& patch:k.patches){
+                require(size_t(patch.first)+4<=vertices&&
+                        (patch.first>=k.geo.solid.vertices.size()||
+                         size_t(patch.first)+4<=k.geo.solid.vertices.size()),"Bad light patch");
+            }
+            require(meta[1]&&meta[2]&&meta[4],"Empty light packet");
+            auto src=read(meta[4]);
+            k.transport.assign(src,src+meta[4]);
+        }
+    }
+    require(cursor==size,"Excess light transfer data");
 }
 } // namespace isle

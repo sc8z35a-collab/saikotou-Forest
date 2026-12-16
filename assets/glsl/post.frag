@@ -1,6 +1,7 @@
 in vec2 vUv;
 out vec4 outColor;
-uniform sampler2D uScene,uSceneDepth,uNoise;
+uniform sampler2D uScene,uSceneDepth,uNoise,uGlare;
+uniform float uInterior;
 uniform vec2 uPixel,uDepth;
 uniform vec3 uSunScreen;
 uniform vec4 uStatus;
@@ -109,6 +110,12 @@ void main(){
             p+=ray;
         }
         c+=vec3(.065,.058,.044)*rays/9.*uSunScreen.z*exp(-5.9*dot(uv-sun,uv-sun));
+    }
+    if(uInterior>.5){
+        vec3 bloom=textureLod(uGlare,uv,1.06).rgb*.167
+                  +textureLod(uGlare,uv,2.61).rgb*.211
+                  +textureLod(uGlare,uv,4.183).rgb*.179;
+        c+=bloom*(1.-.611*clamp(c,0.,1.));
     }
     c=mix(c,vec3(luma(c)),.073);
     c=(c-.417)*1.047+.417;

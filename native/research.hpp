@@ -12,6 +12,13 @@ inline constexpr float farmYaw[]={2.828f,3.641f,3.553f,2.432f};
 bool seaObstacle(vec2 p,float y,float r);
 enum class Scene { Floor, Surface, Shaft, Car, LeafTop, LeafLower, CarLeafTop, CarLeafLower,
                    Counterweight, Wheel, CarRope, ReturnRope, Offshore, Float, Rotor, Helix };
+// Coordinates of the four light-map texel centres in 16 bit UNORM.
+// The index is relative to the kit, with the near stream after the shell.
+struct LightPatch {
+    uint32_t first;
+    uint16_t x0,y0,x1,y1;
+};
+static_assert(sizeof(LightPatch)==12);
 struct Kit : FittedSpace {
     Scene scene=Scene::Floor;
     // 0..4 corridor, 5..7 workrooms, 8 dock, 9 hoist, 10 exterior
@@ -24,6 +31,9 @@ struct Kit : FittedSpace {
     vec4 fieldBounds{0};
     ivec2 fieldSize{0};
     Bytes floorField;
+    ivec2 lightSize{0};
+    vector<LightPatch> patches;
+    Bytes transport; // compressed until the module is first visible
     vector<Instance> poses;
     vector<vec3> fountains;
     void bounds();
