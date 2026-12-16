@@ -9,6 +9,7 @@ uniform sampler2DArray uTiles,uLeaves,uNormal;
 uniform sampler2D uOcclusion;
 uniform float uInside;
 uniform vec3 uHero;
+uniform float uUnderground;
 void main(){
     vec3 p=vP,n=normalize(vN);
     float mat=floor(vTex.z+.5);
@@ -107,6 +108,14 @@ void main(){
     float cavity=texture(uOcclusion,(p.xz+vec2(576.5,1472.5))/vec2(1153.,2945.)).r;
     ao*=mix(1.,cavity,.41);
 #endif
+    if(uUnderground>.5){
+        vec3 k=normalize(vec3(-.46,.91,.4));
+        float key=.41+.84*sat(dot(k,n))+.20*sat(dot(n,normalize(uEye-p)));
+        float edge=pow(1.-sat(dot(normalize(uEye-p),n)),3.);
+        vec3 c=base*sqrt(key*mix(.63,1.,smoothstep(.01,.94,p.y-uHero.y)))*vec3(.978,1.027,1.076);
+        c+=vec3(.117,.163,.181)*edge+.067*base*n.y;
+        outColor=vec4(c,1.);return;
+    }
     vec3 col=lit(p,n,base,ao,gloss,trans);
     outColor=vec4(atmosphere(p,col),1.);
 }

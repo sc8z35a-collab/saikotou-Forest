@@ -11,6 +11,7 @@ struct Lighting{
 };
 struct Frame{
     View view;
+    lab::LiftState lift;
     float time=0,hour=9,storm=.07f,fade=0,wet=0,cold=0,distress=0,cinema=0;
     bool inside=false,aerial=false;
     bool showCars=false;
@@ -62,6 +63,18 @@ struct Renderer{
     Program finishCoat;
     Texture maritimeProbe;
     void drawVessels(const Frame& frame,bool depth,bool glass);
+    struct LabBatches {
+        bool ready=false;
+        GpuBatch solid,fine,pane;
+        Texture field;
+        vector<Instance> base,details;
+        void destroy(){solid.destroy();fine.destroy();pane.destroy();field.destroy();ready=false;}
+    };
+    vector<LabBatches> facility;
+    Program laboratory,labDepth;
+    Texture plates;
+    void drawResearch(const Frame& frame,bool depth,bool glass);
+    void seaFeatures(const Frame& frame);
     GpuBatch patch,ocean,pond;
     GpuModel hero,effects,ship;
     GpuModel objects[levels][FormCount];

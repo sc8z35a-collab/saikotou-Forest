@@ -8,6 +8,8 @@ uniform sampler2D uWaves;
 uniform vec4 uRipples[6];
 uniform vec3 uHero;
 uniform vec2 uMooring;
+uniform vec3 uPosts[17];
+uniform int uPostCount;
 // RELIEF
 // Offshore the perspective mesh is sparse. Resolve the intertidal zone at
 // terrain resolution instead of interpolating it across the ocean triangles.
@@ -64,6 +66,21 @@ void main(){
             wake+=pulse*(.65+.32*sin(phase));
         }
     }
+    float under=0.;
+    if(vLake<.5&&d<122.&&p.z>1261.&&p.z<1431.&&abs(p.x)<202.){
+        for(int i=0;i<17;i++){
+            if(i>=uPostCount)break;
+            vec2 radial=p.xz-uPosts[i].xy;
+            float nearEdge=length(radial)-uPosts[i].z;
+            if(nearEdge>3.72)continue;
+            float q=nearEdge+.091*sin(dot(radial,vec2(1.314,.78))+1.92*t)+g.y*.125;
+            float breakwater=(1.-smoothstep(.02,1.48,q))*smoothstep(-.16,.074,q);
+            float crest=sin(8.9*q-2.67*t+flow.g*3.4);
+            g+=radial/max(.02,length(radial))*(.214*crest*breakwater);
+            wake+=breakwater*(.65+.44*crest)*(.5+.53*flow.b);
+            under=max(under,.457*(1.-smoothstep(.03,2.14,q)));
+        }
+    }
     vec3 n=normalize(vec3(-g.x*scale,1.,-g.y*scale));
     vec3 r=reflect(-eye,n);
     float noV=clamp(dot(n,eye),0.,1.);
@@ -97,7 +114,7 @@ void main(){
     foam=mix(foam,spray,smoothstep(105.,520.,d))*(1.-vLake);
     foam=clamp(foam+.71*wake*smoothstep(.28,.66,a.b),0.,1.);
     color=mix(color,vec3(.91,.955,.95)*mix(.21,1.,uDay),foam);
-    color*=mix(.62,1.,shadow);
+    color*=mix(.62,1.,shadow)*(1.-under);
     float alpha=mix(.19,.99,1.-exp(-1.46*dep))+f*.48+foam;
     outColor=vec4(atmosphere(p,color),clamp(alpha+.68*uAerial,.18,1.));
 }

@@ -1,5 +1,6 @@
 #include "render.hpp"
 #include "interior.hpp"
+#include "research.hpp"
 
 namespace isle {
 namespace {
@@ -65,6 +66,14 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     enamel.create(files,"car.vert","car.frag");
     carDepth.create(files,"car.vert","depth.frag");
     finishCoat.create(files,"mesh.vert","vessel.frag");
+    laboratory.create(files,"research.vert","research.frag");
+    labDepth.create(files,"research.vert","depth.frag");
+    if(map.station)facility.resize(map.station->kits.size());
+    {
+        auto img=files.image("world/plates.webp");
+        require(img.w==2048&&img.h==800,"Invalid research sign atlas");
+        plates.load(img.w,img.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,img.rgba.data(),true,false,true);
+    }
     glCheck("programs");
     for(int id=0;id<int(cars.size());++id)for(int lod=0;lod<2;++lod){
         auto a=makeCar(id,lod!=0);
@@ -190,6 +199,9 @@ void Renderer::destroy(){
     for(auto& h:ruins)h.destroy();
     for(auto& h:vessels)h.destroy();
     finishCoat.destroy();maritimeProbe.destroy();
+    for(auto& batch:facility)batch.destroy();
+    facility.clear();
+    laboratory.destroy();labDepth.destroy();plates.destroy();
     for(auto& tex:visibility)tex.destroy();
     patch.destroy();ocean.destroy();pond.destroy();
     hero.destroy();effects.destroy();ship.destroy();
@@ -212,7 +224,7 @@ void Renderer::send(Program& p,const Frame& f,bool depth){
     p.set("uSun",light.sun);p.set("uFog",light.fog);
     p.set("uDensity",light.density);p.set("uAerial",f.aerial?1.f:0.f);
     p.set("uDay",light.day);p.set("uDusk",light.dusk);
-    p.set("uHero",f.player);
+    p.set("uHero",f.player);p.set("uUnderground",lab::below(f.view.eye)?1.f:0.f);
     p.set("uHeadlamp",f.headlamp);p.set("uBeam",f.beam);
     p.set("uLamp",f.lamp);p.set("uFire",f.fire);
     p.set("uInside",f.inside?1.f:0.f);
@@ -332,7 +344,7 @@ void Renderer::collect(const Frame& f,bool depth){
         auto k=std::make_pair(x,z);
         auto a=plants.try_emplace(k);
         if(a.second)world().detail(a.first->second,x,z);
-        for(auto& o:a.first->second.props)push(o);
+        for(auto& o:a.first->second.props)if(!lab::inHoist(plane(o.pos())-vec2(0,2.7f),5.1f))push(o);
     }
 }
 void Renderer::drawWorld(const Frame& f,bool depth,bool alpha){
@@ -487,6 +499,9 @@ void Renderer::render(const Frame& f){
         light.light*=1.11f;
     }
     const View& v=f.view;
+    bool buried=lab::below(v.eye);
+    float t=tan(radians(v.fov)*.5f);
+    if(buried)light.fog=vec3(.093f,.119f,.135f);
     if(f.aerial)light.density*=.081f;
     if(f.actor)hero.load(*f.actor,true);
     if(f.effects)effects.load(*f.effects,true);
@@ -520,15 +535,24 @@ void Renderer::render(const Frame& f){
     shade.bind();
     glClear(GL_DEPTH_BUFFER_BIT);
     glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(1.25f,1.8f);
-    if(!f.aerial||v.eye.y<190.f){
-        collect(f,true);drawWorld(f,true,false);drawCars(f,true,false);drawVessels(f,true,false);drawWorld(f,true,true);
+    if(!buried&&(!f.aerial||v.eye.y<190.f)){
+        collect(f,true);drawWorld(f,true,false);drawCars(f,true,false);drawVessels(f,true,false);drawResearch(f,true,false);drawWorld(f,true,true);
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
     scene.bind();shade.depth.bind(6);
     glClearColor(light.fog.x,light.fog.y,light.fog.z,1);
     glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    if(buried){
+        drawResearch(f,false,false);
+        send(solid,f);
+        if(f.actor)hero.solid.draw(stats);
+        if(f.effects)effects.solid.draw(stats);
+        glDepthMask(GL_FALSE);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+        drawResearch(f,false,true);
+    }else{
     gatherGround(f);
     send(terrain,f);
+    terrain.set("uShaft",lab::well);
     for(int i=0;i<12;++i)terrain.set("uTrace["+std::to_string(i)+"]",f.trace[i]);
     for(int i=0;i<int(cars.size());++i){
         const auto& car=f.vehicles[i];
@@ -556,15 +580,15 @@ void Renderer::render(const Frame& f){
     terrain.set("uSprigs",litter);
     for(auto& d:ground)patch.draw(stats,d);
     collect(f,false);
-    drawWorld(f,false,false);drawCars(f,false,false);drawVessels(f,false,false);drawWorld(f,false,true);
+    drawWorld(f,false,false);drawCars(f,false,false);drawVessels(f,false,false);drawResearch(f,false,false);drawWorld(f,false,true);
     glDepthFunc(GL_LEQUAL);
     send(sky,f);
-    float t=tan(radians(v.fov)*.5f);
     sky.set("uFront",v.front);sky.set("uRight",v.right*(t*v.aspect));sky.set("uTop",v.top*t);flat();
     glDepthFunc(GL_LESS);
     glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
     send(sea,f);sea.set("uMooring",f.hiddenVessel==0?vec2(-5000):mooring);
     for(int i=0;i<6;i++)sea.set("uRipples["+std::to_string(i)+"]",f.ripples[i]);
+    seaFeatures(f);
     vec2 p=plane(v.eye);
     float a=f.aerial?10.f:1.f;
     ocean.draw(stats,Instance(lift(floor(p*.5f)*2.f),0,vec3(a),0.f));
@@ -575,7 +599,9 @@ void Renderer::render(const Frame& f){
     drawCars(f,false,true);
     glDepthMask(GL_FALSE);
     drawVessels(f,false,true);
+    drawResearch(f,false,true);
     atmosphere(f);
+    }
     glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,width,height);
     finish.use();scene.color.bind(10);scene.depth.bind(11);
     finish.set("uScene",10);finish.set("uSceneDepth",11);finish.set("uNoise",7);finish.set("uNow",f.time);
@@ -589,7 +615,7 @@ void Renderer::render(const Frame& f){
     finish.set("uStatus",vec4(f.fade,f.wet,f.cold,f.distress));
     finish.set("uLetter",.069f*f.cinema);
     vec3 sunPt=v.screen(v.eye+light.sun*100.f);
-    finish.set("uSunScreen",vec3(sunPt.x,1.f-sunPt.y,ramp(0,94,sunPt.z)*light.day*(1.f-f.storm)));
+    finish.set("uSunScreen",vec3(sunPt.x,1.f-sunPt.y,buried?0.f:ramp(0,94,sunPt.z)*light.day*(1.f-f.storm)));
     flat();
     const auto& ui=f.pack;
     if(ui.open>.006f||ui.stick.x>=0){

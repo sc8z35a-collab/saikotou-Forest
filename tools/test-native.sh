@@ -42,6 +42,15 @@ linktest() {
 mode="${1:-test}"
 if (( $# )); then shift; fi
 case "$mode" in
+bake-lab)
+    # Optional offline dependency, not linked to the Android or game targets.
+    extra=()
+    if [[ -n "${EMBREE_INCLUDE:-}" ]];then extra+=(-I"$EMBREE_INCLUDE");fi
+    "$cxx" "${flags[@]}" -O3 -fopenmp "${extra[@]}" tools/bake-research.cpp "${objects[@]}" \
+        -lz "${WEBP_LINK:--lwebp}" "${EGL_LINK:--lEGL}" -lGLESv2 "${EMBREE_LINK:--lembree4}" -o "$build/bake-research"
+    OMP_NUM_THREADS="${OMP_NUM_THREADS:-2}" "$build/bake-research" "$out/bounce.bin"
+    cp "$out/bounce.bin" assets/world/bounce.bin
+    ;;
 test)
     python3 tools/check_materials.py
     linktest gameplay
@@ -60,9 +69,9 @@ cars)
     linktest cars
     "$build/cars" "$out"
     ;;
-fleet)
-    linktest fleet
-    "$build/fleet" "$out"
+fleet|lab)
+    linktest "$mode"
+    "$build/$mode" "$out"
     ;;
 traverse|day|ruins)
     linktest "$mode"
@@ -92,5 +101,5 @@ record)
     ffmpeg -v warning -y -i "$out/film.mp4" -f f32le -ar 48000 -ac 2 -i "$out/sound.f32" \
         -c:v copy -c:a aac -b:a 160k -movflags +faststart -shortest "$out/$video.mp4"
     ;;
-*) echo "Usage: tools/test-native.sh [test | probes | cars | fleet | ruins | traverse | day | display | capture SCENE... | record [walk|tour]]" >&2; exit 2;;
+*) echo "Usage: tools/test-native.sh [test | bake-lab | probes | cars | fleet | lab | ruins | traverse | day | display | capture SCENE... | record [walk|tour]]" >&2; exit 2;;
 esac

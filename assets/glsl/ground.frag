@@ -5,12 +5,14 @@ out vec4 outColor;
 uniform sampler2DArray uTiles,uNormal;
 uniform sampler2D uSoil,uOcclusion;
 uniform vec3 uHero;
+uniform vec2 uShaft;
 uniform vec4 uSkids,uSprig[7];
 uniform int uSprigs;
 uniform vec4 uTrace[12],uCarGround[4];
 vec3 tile(vec2 p,float layer){return texture(uTiles,vec3(p,layer),-.31).rgb;}
 void main(){
     vec3 p=vP;float d=distance(p,uEye);
+    if(all(lessThan(abs(p.xz-uShaft),vec2(2.91,2.48))))discard;
     vec2 uv=(p.xz+vec2(576.5,1472.5))/vec2(1153.,2945.);
     vec4 soil=texture(uSoil,(p.xz+vec2(577.,1473.))/vec2(1154.,2946.));
     float occ=texture(uOcclusion,uv).r;

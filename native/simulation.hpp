@@ -4,7 +4,7 @@
 #include "shelter.hpp"
 namespace isle {
 enum Slot {Water, Fruit, Meal, Clams, Wood, Rocks, Heat, Lantern, Thatch, Hut, SlotCount};
-enum Sound {StepSand,StepDirt,StepPlank,StepWater,Take,Drink,Chew,Match,Satchel,Landing,Exhale,Chime,DoorLatch,EngineStart,TyreBump};
+enum Sound {StepSand,StepDirt,StepPlank,StepWater,Take,Drink,Chew,Match,Satchel,Landing,Exhale,Chime,DoorLatch,EngineStart,TyreBump,StepMetal};
 struct Camp {
     vec3 place{0};
     float fuel=0;
@@ -29,6 +29,7 @@ struct Expedition {
     // Version 6. A resumed vehicle always starts safely at zero speed.
     std::array<Parking,cars.size()> motors=parking;
     int seat=-1;
+    lab::LiftState lift;
 };
 struct Finger{
     int id=-1;
@@ -98,6 +99,7 @@ struct Simulation {
     void advance(float dt);
     void step(float dt);
     void climate(float dt);
+    void liftStep(float dt);
     void walkStep(float dt);
     void makeFrame();
     void dynamicProps();

@@ -14,7 +14,15 @@ void Mixer::dispatch(Sound s){
 }
 void Mixer::update(const Simulation& s){
     float y=s.player().y;
-    float outside=s.inCover?.42f:1.f;
+    bool carriage=lab::cabinDeck(plane(s.player()))&&abs(y-s.save.lift.floor())<1.85f;
+    float station=lab::below(s.player())?1.f:carriage?.84f-.293f*s.save.lift.aperture:
+                  lab::inCanopy(s.player())?.31f:0.f;
+    const auto& car=s.save.lift;
+    float attenuation=1-ramp(2.58f,12.f,distance(s.player(),lift(lab::well,car.floor())));
+    plant.store(station,std::memory_order_relaxed);
+    hoist.store(attenuation*abs(car.velocity)/lab::LiftState::rate,std::memory_order_relaxed);
+    door.store((car.stage==1||car.stage==3)?attenuation:0.f,std::memory_order_relaxed);
+    float outside=(s.inCover?.42f:1.f)*(1.f-station);
     float dist=1.f-ramp(1.3f,15.f,y);
     float t=s.intro;
     float shore=t<5.72f?.34f:t<11.2f?1.23f:dist;
@@ -22,7 +30,7 @@ void Mixer::update(const Simulation& s){
     auto& f=s.frame;
     surf.store(shore*outside,std::memory_order_relaxed);
     woods.store(forest*outside,std::memory_order_relaxed);
-    rain.store(ramp(.39f,.9f,s.storm)*(.53f+.47f*outside),std::memory_order_relaxed);
+    rain.store(ramp(.39f,.9f,s.storm)*(.53f+.47f*outside)*(1.f-station),std::memory_order_relaxed);
     wind.store((.22f+s.storm*.68f+(f.aerial?.53f:0.f))*outside,std::memory_order_relaxed);
     fire.store((1.f-ramp(1,9,length(s.player()-vec3(f.fire))))*f.fire.w,std::memory_order_relaxed);
     float tired=ramp(.32f,.043f,s.save.vitals.stamina);
@@ -45,7 +53,7 @@ void Mixer::mix(float* samples,int count){
     unsigned tail=out.load(std::memory_order_relaxed);
     while(head!=tail)dispatch(commands[tail++%commands.size()]);
     out.store(tail,std::memory_order_release);
-    Env target={surf.load(),woods.load(),rain.load(),fire.load(),breath.load(),distress.load(),local.load(),night.load(),wind.load(),motor.load(),rev.load(),road.load()};
+    Env target={surf.load(),woods.load(),rain.load(),fire.load(),breath.load(),distress.load(),local.load(),night.load(),wind.load(),motor.load(),rev.load(),road.load(),plant.load(),hoist.load(),door.load()};
     // Preserve this powertrain through its release envelope when the driver gets out.
     int current=seat.load(std::memory_order_relaxed);
     if(current>=0)lastSeat=current;
@@ -54,6 +62,7 @@ void Mixer::mix(float* samples,int count){
     low(env.fire,target.fire,k);low(env.breath,target.breath,k);low(env.distress,target.distress,k);
     low(env.night,target.night,k);low(env.local,target.local,k);
     low(env.road,target.road,k);
+    low(env.plant,target.plant,k);
     for(int i=0;i<count;i++){
         master=min(1.f,master+dt*.77f);timeline+=dt;
         if(timeline>4096.)timeline-=4096.;
@@ -104,6 +113,21 @@ void Mixer::mix(float* samples,int count){
             left+=exhaust+env.road*filtered[0][1]*.305f;
             right+=exhaust*.965f+env.road*filtered[1][1]*.305f;
         }
+        low(env.door,target.door,min(1.f,dt*14.f));
+        low(env.hoist,target.hoist,min(1.f,dt*12.f));
+        if(env.plant>.002f||env.hoist>.002f||env.door>.002f){
+            hoistPhase+=tau*dt*(34.f+57.f*env.hoist);
+            fanPhase+=tau*dt*(49.92f+.126f*sin(time*1.7f));
+            if(hoistPhase>tau)hoistPhase-=tau;
+            if(fanPhase>tau)fanPhase-=tau;
+            float hum=env.plant*(.008f*sin(fanPhase)+.007f*sin(2.f*fanPhase+.529f)
+                       +.062f*filtered[0][0]+.013f*filtered[0][1]);
+            float motion=env.hoist*(.033f*sin(hoistPhase)+.017f*sin(hoistPhase*3.f+.15f)
+                         +.007f*sin(hoistPhase*9.f)+.127f*filtered[1][0]);
+            float slide=env.door*(.113f*filtered[0][1]+.016f*sin(5.f*fanPhase)+.038f*filtered[1][2]);
+            left+=hum+motion+slide;
+            right+=hum*.848f+.86f*motion+slide+.079f*filtered[1][0]*env.plant;
+        }
         if(env.distress>.065f){
             float phase=fract(time*1.34f);
             float pulse=exp(-phase*31.f)+.56f*exp(-abs(phase-.22f)*56.f);
@@ -128,7 +152,7 @@ void Mixer::mix(float* samples,int count){
                 float phase=tau*672.f*t+sin(4.f*t)*164.f+.74f*wave;
                 chirp=(sin(phase)+.45f*sin(phase*2.03f))*.031f*square(max(0.f,sin(t*3.92f)))*exp(-.99f*p)*env.surf;
             }
-            chirp*=(1.f-env.night)*(1.f-env.rain);
+            chirp*=(1.f-env.night)*(1.f-env.rain)*(1.f-env.plant);
             left+=chirp*(1-birdPan);right+=chirp*(1+birdPan);
         }
         float cricket=env.night*env.woods*.010f*max(0.f,sin(13.f*time))*max(0.f,sin(76.f*time))*sin(cricketPhase);
@@ -152,6 +176,10 @@ void Mixer::mix(float* samples,int count){
                 if(v.sound==Landing)a*=1.52f;
                 break;
             }
+            case StepMetal:
+                a=(.178f*sin(tau*t*107.f)+.35f*filtered[0][1]+rough*.059f)*hit;
+                a+=(.051f*sin(tau*t*444.f)+.034f*sin(tau*t*728.f)+.017f*sin(tau*t*1207.f))*rasp;
+                break;
             case Satchel:case Take:
                 a=filtered[0][2]*.33f*rasp;
                 if(v.sound==Satchel)a+=rough*(.058f+.025f*sin(t*1401.f))*exp(-square((t-.16f)/.12f));
@@ -177,6 +205,10 @@ void Mixer::mix(float* samples,int count){
             }
             left+=a*(1-v.panning);right+=a*(1+v.panning);
         }
+        float echoL=decay[(sample+delay-2557)%delay],echoR=decay[(sample+delay-3583)%delay];
+        decay[sample]=(.5f*(left+right)+.24f*echoL+.31f*echoR)*env.plant;
+        sample=(sample+1)%delay;
+        left+=.262f*echoL;right+=.276f*echoR;
         samples[i*2]=clamp(left*master,-.89f,.89f);
         samples[i*2+1]=clamp(right*master,-.89f,.89f);
     }

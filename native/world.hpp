@@ -1,5 +1,6 @@
 #pragma once
 #include "geometry.hpp"
+#include "research_lift.hpp"
 
 namespace isle {
 enum Form : int {
@@ -67,9 +68,11 @@ struct Building {
         return false;
     }
 };
-struct Vessel : Building {
+struct FittedSpace : Building {
     Batch cabin,glass;
     vector<vec3> bunks;
+};
+struct Vessel : FittedSpace {
     // Baked diffuse sky, warm and cool light per air sample.
     struct Grid {
         ivec3 size;
@@ -95,7 +98,9 @@ struct PlantPatch {
     vector<Prop> props;
     int x=0,z=0;
 };
+struct Research;
 struct Island {
+    std::shared_ptr<Research> station;
     Relief land;
     vector<Cell> cells;
     std::array<Building,sites.size()> houses{};
@@ -121,18 +126,20 @@ struct Island {
         plant(t,p,yaw,vec3(scale),1,0,n);
     }
     bool inside(vec3 p)const{
+        if(lab::enclosed(plane(p),p.y)||lab::inCanopy(p))return true;
         for(auto& h:houses)if(h.near(plane(p))&&h.inside(p))return true;
         for(auto& v:fleet)if(v.near(plane(p))&&v.inside(p))return true;
         return false;
     }
-    float ground(vec2 p,float before,float step=jumpStep)const;
-    bool blocked(vec2 p,float bottom,float h,float r,bool cam=false)const;
-    vec3 camera(vec3 pivot,vec3 target,float r=.14f)const;
+    float ground(vec2 p,float before,float step=jumpStep,const lab::LiftState* lift=nullptr)const;
+    bool blocked(vec2 p,float bottom,float h,float r,bool cam=false,const lab::LiftState* lift=nullptr)const;
+    vec3 camera(vec3 pivot,vec3 target,float r=.14f,const lab::LiftState* lift=nullptr)const;
     void build(const Storage& files);
     void grow();
     void coastline();
     void buildRuins();
     void prepareBerths();
+    void buildResearch();
     void buildFleet();
     void understory();
     void gradeTrack();

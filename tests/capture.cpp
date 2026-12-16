@@ -2,6 +2,7 @@
 #include "simulation.hpp"
 #include <filesystem>
 #include "photography.hpp"
+#include "research_views.hpp"
 using namespace isle;
 int main(int argc,char** argv) try {
     require(argc>=5,"capture WIDTH HEIGHT OUTPUT scene [...scene]");
@@ -209,6 +210,7 @@ int main(int argc,char** argv) try {
             else scene({8.946f*s,5.491f,11.497f},{.161f,1.664f,.112f},33,n==1?14.31f:10.34f);
         }
         photo::closeUp(map,sim.frame,name,sim.aspect);
+        photo::station(sim,name);
         double t=now();
         r.render(sim.frame);glFinish();
         logMessage("%s: %.3fs, %d draws, %d tris",name.c_str(),now()-t,r.stats.draws,r.stats.triangles);

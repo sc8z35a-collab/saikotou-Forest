@@ -1,4 +1,5 @@
 #include "simulation.hpp"
+#include "research.hpp"
 #include <fstream>
 #include <iterator>
 
@@ -26,7 +27,7 @@ void Simulation::init(const Island& map,const Storage& fs,bool useSave){
         inCover=driving()||beneathRoof();
         vec2 p=plane(player());
         float water=world().land.water(p);
-        inWater=!driving()&&player().y<water-.52f&&water-world().ground(p,player().y)>1.24f;
+        inWater=!driving()&&!lab::enclosed(p,player().y)&&player().y<water-.52f&&water-world().ground(p,player().y)>1.24f;
         contact=!inWater;
         swimming=inWater?1.f:0.f;
         climate(0);
@@ -244,7 +245,7 @@ void Simulation::useSlot(int k){
 }
 void Simulation::useWorld(vec2 p){
     if(grabbing>.43f||drinking>.33f)return;
-    if(touchCar(p))return;
+    if(!lab::below(player())&&touchCar(p))return;
     float best=.153f;
     int selected=-1;
     const View& v=frame.view;
@@ -253,6 +254,22 @@ void Simulation::useWorld(vec2 p){
         if(sp.z<.01)return 100.f;
         return length((vec2(sp)-p)*vec2(aspect,1.f));
     };
+    if(lab::enclosed(plane(player()),player().y)&&world().station){
+        if(lab::cabinDeck(plane(player()))&&save.lift.stage==0&&abs(player().y-save.lift.floor())<.14f){
+            save.lift.armed=1;return;
+        }
+        auto visible=[&](vec3 goal){
+            return distance(world().camera(player()+up*1.33f,goal,.048f,&save.lift),goal)<.115f;
+        };
+        for(auto bed:world().station->bunks)if(distance(bed,player()+up*.58f)<2.27f&&
+                score(bed)<.214f&&visible(bed+up*.173f)){restAtBed();return;}
+        for(auto tap:world().station->fountains)if(distance(tap,player()+up)<2.433f&&
+                score(tap)<.212f&&visible(tap)){
+            save.vitals.drinking=1.f;drinking=1;event(Drink);
+            if(save.hasFlask)save.stock[Water]=stockLimit(Water);
+            return;
+        }
+    }
     int site=currentShelter();
     if(site>=0&&score(save.huts[site].bed())<.256f){restAtBed();return;}
     for(const auto& vessel:world().fleet)if(vessel.near(plane(player()))){
@@ -321,7 +338,7 @@ void Simulation::walkStep(float dt){
     vec2 start=plane(player());
     vec2 move=plane(velocity)*dt;
     auto floorY=[&](vec2 q,float step){
-        float y=world().ground(q,player().y,step);
+        float y=world().ground(q,player().y,step,&save.lift);
         for(auto& hut:s.huts)if(hut.built){
             float board=hut.deck(q);
             if(board<=player().y+step)y=max(y,board);
@@ -332,7 +349,7 @@ void Simulation::walkStep(float dt){
         float y=floorY(q,contact?jumpStep:.164f);
         float base=contact?max(y,player().y-.26f):player().y;
         if(y>player().y+(contact?jumpStep:.177f))return false;
-        if(world().blocked(q,base+.024f,1.707f,.268f)||carBlocks(q,base+.024f,1.707f,.268f))return false;
+        if(world().blocked(q,base+.024f,1.707f,.268f,false,&save.lift)||carBlocks(q,base+.024f,1.707f,.268f))return false;
         for(auto& hut:s.huts)if(hut.blocks(lift(q,base+.024f),1.707f,.268f))return false;
         s.position.x=q.x;s.position.z=q.y;
         return true;
@@ -345,7 +362,7 @@ void Simulation::walkStep(float dt){
     float actual=length(q-start)/max(dt,.00001f);
     speed=approach(speed,actual,13,dt);
     float ground=floorY(q,contact?jumpStep:.173f);
-    float water=world().land.water(q);
+    float water=lab::enclosed(q,player().y)?-200.f:world().land.water(q);
     bool swim=water-ground>1.24f&&player().y<water-.52f;
     if(swim){
         s.position.y=water-1.28f+.054f*sin(clock*3.18f);
@@ -358,7 +375,7 @@ void Simulation::walkStep(float dt){
         contact=false;
         vertical-=12.6f*dt;
         s.position.y+=vertical*dt;
-        if(vertical>0&&world().blocked(q,s.position.y+1.56f,.225f,.19f))vertical=0;
+        if(vertical>0&&world().blocked(q,s.position.y+1.56f,.225f,.19f,false,&save.lift))vertical=0;
         if(vertical>0)for(auto& hut:s.huts)
             if(hut.blocks(s.position+up*1.56f,.225f,.19f))vertical=0;
         if(s.position.y<=ground){s.position.y=ground;touchdown();}
@@ -380,7 +397,8 @@ void Simulation::walkStep(float dt){
         }else if(!inCover&&pt.y<2.3f){
             frame.trace[ringIndex++%12]=vec4(pt.x,pt.z,s.heading,1.f);
         }
-        event(waterStep?StepWater:inCover?StepPlank:pt.y<2.22f?StepSand:StepDirt);
+        bool machinery=lab::enclosed(plane(player()),player().y)||lab::inCanopy(player());
+        event(waterStep?StepWater:machinery?StepMetal:inCover?StepPlank:pt.y<2.22f?StepSand:StepDirt);
     }
     previousStep=phase;
     for(auto& mark:frame.trace)mark.w=max(0.f,mark.w-dt*.091f);
@@ -402,7 +420,7 @@ void Simulation::climate(float dt){
     float effort=speed/6.f;
     float stamina=inWater?-.026f-.011f*effort:speed>4.25f?-.0168f:speed<.43f?.069f:.028f;
     v.stamina=sat(v.stamina+dt*stamina);
-    float sea=world().land.water(plane(player()));
+    float sea=lab::enclosed(plane(player()),player().y)?-200.f:world().land.water(plane(player()));
     float wet=inWater?.77f:player().y<sea-.12f?.044f:(!inCover&&storm>.5)?storm*.017f:-.0046f;
     v.soaked=sat(v.soaked+dt*(wet-(near>=0?.045f:0.f)));
     if(!inCover&&storm>.77f&&save.hasFlask&&int(save.elapsed/118.f)!=int((save.elapsed-dt)/118.f))
@@ -429,17 +447,17 @@ View Simulation::follow()const{
     vec3 center=lift(plane(player()),camBase+1.357f+bob-.24f*swimming);
     float distance=(inCover?1.94f:2.38f)+.43f*run;
     float offset=(inCover?.477f:.647f)*shoulder;
-    if(world().blocked(plane(center),center.y-.205f,.41f,.205f,true)){
+    if(world().blocked(plane(center),center.y-.205f,.41f,.205f,true,&save.lift)){
         // Recover from geometry close to the head after a tight turn.
         for(float side:{-1.f,1.f}){
             vec3 shifted=center+right*(side*.23f);
-            if(!world().blocked(plane(shifted),shifted.y-.205f,.41f,.205f,true)){
+            if(!world().blocked(plane(shifted),shifted.y-.205f,.41f,.205f,true,&save.lift)){
                 center=shifted;offset=side*.31f;break;
             }
         }
     }
     auto camera=[&](vec3 from,vec3 to,float radius=.14f){
-        vec3 end=world().camera(from,to,radius);
+        vec3 end=world().camera(from,to,radius,&save.lift);
         for(auto& car:save.motors){
             if(length(plane(from)-car.center)>5.5f)continue;
             vec3 arm=end-from;
@@ -485,7 +503,7 @@ View Simulation::follow()const{
         if(length(second-upCenter)>d)eye=second;
     }
     float water=world().land.water(plane(eye));
-    eye.y=max(eye.y,water+.198f);
+    if(!lab::enclosed(plane(player()),player().y))eye.y=max(eye.y,water+.198f);
     float fade=ramp(.2f,1.49f,length(eye-center));
     vec3 aim=center+dir*5.65f+right*(offset*fade);
     View v;
@@ -558,6 +576,7 @@ void Simulation::step(float dt){
     grabbing=max(0.f,grabbing-dt*1.61f);
     save.elapsed+=dt;
     save.solar+=dt/hourLength;
+    liftStep(dt);
     if(driving())driveStep(dt);
     else walkStep(dt);
     climate(dt);
@@ -579,6 +598,8 @@ void Simulation::dynamicProps(){
     frame.shelterCount=0;
     vec3 eye=frame.view.eye;
     // Clip physical rain under eaves. A window still shows the rain outside.
+    if(frame.storm>.32f&&length(eye-lab::lobby)<24.f)
+        frame.shelterMask[frame.shelterCount++]={{lab::lobby.x,lab::lobby.y+4.67f,lab::lobby.z+2.f,0},{1,0,6.16f,6.2f}};
     if(frame.storm>.32f)for(const auto& h:world().houses){
         if(length(h.site.center-plane(eye))>45.f)continue;
         const Rect& r=h.roof.front();
@@ -665,7 +686,7 @@ void Simulation::makeFrame(){
     if(respawn>0)f.fade=ramp(3.78f,.89f,respawn);
     if(rest>0)f.fade=ramp(1.32f,.41f,abs(rest-1.32f));
     auto& v=save.vitals;
-    f.inside=inCover&&!driving();
+    f.inside=inCover&&!driving();f.lift=save.lift;
     showVehicles();
     f.player=player();
     f.collected=&gone;
@@ -685,7 +706,7 @@ void Simulation::makeFrame(){
         for(int i=0;i<2;i++){
             vec3 offset=lateral(save.heading)*((i?1.f:-1.f)*.113f)
                       +forward(save.heading)*(cos(gait+i*pi)*.31f*ramp(0,1,speed));
-            po.stepY[i]=clamp(world().ground(plane(player()+offset),player().y)-player().y,-.078f,.239f);
+            po.stepY[i]=clamp(world().ground(plane(player()+offset),player().y,jumpStep,&save.lift)-player().y,-.078f,.239f);
         }
     }
     f.actor=nullptr;f.lamp=vec4(0,-90,0,0);
@@ -715,7 +736,7 @@ void Simulation::makeFrame(){
 
 namespace {
 struct Header {
-    uint32_t magic=0x54534f46U, version=6, size=0, count=0,checksum=0;
+    uint32_t magic=0x54534f46U, version=7, size=0, count=0,checksum=0;
 };
 }
 bool Simulation::store()const{
@@ -742,11 +763,12 @@ bool Simulation::restore(){
     Header h;
     in.read(reinterpret_cast<char*>(&h),sizeof(h));
     if(!in||h.magic!=Header{}.magic)return false;
+    bool previous=h.version==6&&h.size==offsetof(Expedition,lift)&&h.count==gone.size();
     bool legacy=(h.version==5&&h.size==offsetof(Expedition,motors)&&h.count==gone.size())||
         (h.count==uint32_t(world().initialItems)&&
         ((h.version==3&&h.size==offsetof(Expedition,gathered))||
          (h.version==4&&h.size==offsetof(Expedition,fronds))));
-    if(!legacy&&(h.version!=Header{}.version||h.size!=sizeof(save)||h.count!=gone.size()))return false;
+    if(!previous&&!legacy&&(h.version!=Header{}.version||h.size!=sizeof(save)||h.count!=gone.size()))return false;
     Bytes raw(h.size+sizeof(float)*h.count);
     if(!in.read(reinterpret_cast<char*>(raw.data()),raw.size())||h.checksum!=crc32(0,raw.data(),uInt(raw.size())))return false;
     Expedition state;
@@ -762,8 +784,10 @@ bool Simulation::restore(){
     if(state.seat< -1||state.seat>=int(cars.size()))return false;
     for(auto& car:state.motors)if(!std::isfinite(length(car.center))||!std::isfinite(car.yaw)||
             abs(car.center.x)>576||abs(car.center.y)>1472)return false;
+    if(!state.lift.valid())return false;
     save=state;
     if(legacy){adaptToTerrain();migrateParking();}
+    if(previous&&lab::inHoist(plane(player()),20.f)&&!driving())adaptToTerrain();
     if(driving())save.position=world().land.point(save.motors[save.seat].center);
     return true;
 }

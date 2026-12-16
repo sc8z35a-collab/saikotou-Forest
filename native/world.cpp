@@ -1,5 +1,6 @@
 #include "world.hpp"
 #include "vehicle.hpp"
+#include "research.hpp"
 
 namespace isle {
 void Island::build(const Storage& files){
@@ -20,6 +21,7 @@ void Island::build(const Storage& files){
     understory();
     prepareBerths();
     buildFleet();
+    buildResearch();station->applyLighting(files);
     // Keep the pull-offs clear without disturbing the generation
     // order or changing ids of resources in existing expeditions.
     for(auto& c:cells){
@@ -38,8 +40,11 @@ void Island::build(const Storage& files){
     }
     bakeAO();
 }
-float Island::ground(vec2 p,float before,float step)const{
+float Island::ground(vec2 p,float before,float step,const lab::LiftState* car)const{
+    if(station&&lab::enclosed(p,before))
+        return station->ground(p,before,step,car?*car:lab::LiftState{});
     float best=land.at(p);
+    if(lab::inCanopy(lift(p,before)))best=max(best,lab::lobby.y);
     for(auto& house:houses){
         if(!house.near(p))continue;
         for(auto& f:house.floors)if(f.contains(p,.035f)){
@@ -70,8 +75,13 @@ float Island::ground(vec2 p,float before,float step)const{
     });
     return best;
 }
-bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam)const{
+bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam,const lab::LiftState* car)const{
+    if(station){
+        if(station->hits(p,bottom,h,r,cam,car?*car:lab::LiftState{}))return true;
+        if(lab::enclosed(p,bottom))return false;
+    }
     if(cam&&land.at(p)>bottom-r)return true;
+    if(p.y>1270.f&&lab::seaObstacle(p,bottom,r))return true;
     vec2 dw=p-wreck;
     if(dot(dw,dw)<square(7.f+r)&&bottom+h>.02f){
         // The stranded hull lists to starboard. Taper collision toward its bow
@@ -143,12 +153,12 @@ bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam)const{
     });
     return hits;
 }
-vec3 Island::camera(vec3 pivot,vec3 target,float r)const{
+vec3 Island::camera(vec3 pivot,vec3 target,float r,const lab::LiftState* car)const{
     vec3 d=target-pivot;
     int steps=1+int(length(d)/.095f);
     for(int i=1;i<=steps;++i){
         vec3 p=pivot+d*(float(i)/steps);
-        if(blocked(plane(p),p.y-r,r*2,r,true))return pivot+d*(max(0.f,float(i)-1.4f)/steps);
+        if(blocked(plane(p),p.y-r,r*2,r,true,car))return pivot+d*(max(0.f,float(i)-1.4f)/steps);
     }
     return target;
 }

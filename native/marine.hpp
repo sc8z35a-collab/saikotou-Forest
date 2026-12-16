@@ -19,10 +19,10 @@ inline constexpr vec3 porcelain(.926f,.938f,.931f),cream(.966f,.901f,.763f),
     ash(.776f,.568f,.36f),jade(.136f,.54f,.544f),amber(1.44f,.976f,.522f),
     ice(.474f,1.132f,1.473f),lamp(1.285f,1.328f,1.353f);
 struct Yard {
-    Vessel& ship;
+    FittedSpace& ship;
     const vec3 origin;
     Batch *out;
-    explicit Yard(Vessel& site):ship(site),origin(lift(site.site.center,site.base)),out(&site.geo.solid){}
+    explicit Yard(FittedSpace& site):ship(site),origin(lift(site.site.center,site.base)),out(&site.geo.solid){}
     void interior(bool cabin){out=cabin?&ship.cabin:&ship.geo.solid;}
     void barrier(vec3 p,vec3 size,bool camera=true){ship.wall(origin+p,size,camera);}
     void shelter(float l,float r,float a,float b,float lower,float upper){

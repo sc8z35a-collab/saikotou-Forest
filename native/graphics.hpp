@@ -36,6 +36,9 @@ public:
             if(pos!=string::npos)src.replace(pos,9,fs.text("glsl/shared.glsl"));
             pos=src.find("// RELIEF");
             if(pos!=string::npos)src.replace(pos,9,fs.text("glsl/height.glsl"));
+            const string panel="// INSTRUMENTS";
+            pos=src.find(panel);
+            if(pos!=string::npos)src.replace(pos,panel.size(),fs.text("glsl/instruments.glsl"));
             return head+src;
         };
         GLuint v=compile(GL_VERTEX_SHADER,load(vert),vert);
