@@ -69,6 +69,7 @@ bake-lab|bake-transfer|bake-contact)
 test)
     python3 tools/check_materials.py
     python3 tools/research_materials.py verify
+    python3 tools/modern_materials.py verify
     linktest gameplay
     "$build/gameplay" "$out"
     linktest capture
@@ -85,7 +86,7 @@ cars)
     linktest cars
     "$build/cars" "$out"
     ;;
-fleet|lab|residences)
+fleet|lab|residences|walker)
     linktest "$mode"
     "$build/$mode" "$out"
     ;;

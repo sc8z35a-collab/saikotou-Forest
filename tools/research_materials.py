@@ -42,7 +42,7 @@ def check(ok, msg):
 def sheets(z):
     a = [e for e in z.infolist() if e.filename.lower().endswith(('.jpg', '.jpeg'))
          and not e.filename.startswith('__MACOSX/')]
-    check(len(a) == 19, 'Expected 19 JPEG boards')
+    check(len(a)*9 == COUNT == len(INSET)*9 == len(PRIORITY)*9, f'Expected {COUNT//9} JPEG boards')
     return (z.read(e) for e in a)
 
 
@@ -123,7 +123,7 @@ def verify(path):
     packet = FILE.read_bytes()
     with LEDGER.open() as f:
         rows = list(csv.DictReader(f))
-    check(len(rows) == 19, 'Ledger has wrong board count')
+    check(len(rows)*9 == COUNT, 'Ledger has wrong board count')
     if path:
         with ZipFile(path) as z:
             for data, r in zip(sheets(z), rows):
@@ -153,16 +153,20 @@ def verify(path):
               fine == list(map(int, r['fine_tiles'].split())), f'Board {i} failed integrity / size check')
     check(high == hi and inp.tell() == len(packet), 'Wrong tile count or packet length')
     orig = sum(int(r['input_bytes']) for r in rows)
-    print(f'19 boards, {hi} x 512, {lo} x 256, {resident} GPU bytes, {orig} -> {len(packet)} '
-          f'({100*len(packet)/orig:.2f}%). All 171 mip chains verified.')
+    print(f'{COUNT//9} boards, {hi} x 512, {lo} x 256, {resident} GPU bytes, {orig} -> {len(packet)} '
+          f'({100*len(packet)/orig:.2f}%). All {COUNT} mip chains verified.')
 
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(description=__doc__):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument('mode', choices=['bake', 'verify'])
     parser.add_argument('--source', type=Path)
     args = parser.parse_args()
     if args.mode == 'bake':
-        check(args.source, 'Pass --source with the original research textures ZIP')
+        check(args.source, 'Pass --source with the original textures ZIP')
         bake(args.source)
     verify(args.source)
+
+
+if __name__ == '__main__':
+    main()
