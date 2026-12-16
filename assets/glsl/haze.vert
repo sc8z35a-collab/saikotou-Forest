@@ -1,3 +1,4 @@
+uniform vec3 uClipAnchor;
 uniform mat4 uVP;
 uniform vec3 uRight;
 uniform vec4 uFire;
@@ -29,5 +30,5 @@ void main(){
         p.y+=vUv.y*h;
         p.x+=vUv.y*vUv.y*(.11*sin(uNow*4.+a)+.057);
     }
-    gl_Position=uVP*vec4(p,1.);
+    gl_Position=uVP*vec4(p-uClipAnchor,1.);
 }

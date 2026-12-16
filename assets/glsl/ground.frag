@@ -6,7 +6,7 @@ uniform sampler2DArray uTiles,uNormal;
 uniform sampler2D uSoil,uOcclusion;
 uniform vec3 uHero;
 uniform vec2 uShaft;
-uniform vec4 uSkids,uSprig[7];
+uniform vec4 uSprig[7];
 uniform int uSprigs;
 uniform vec4 uTrace[12],uCarGround[4];
 vec3 tile(vec2 p,float layer){return texture(uTiles,vec3(p,layer),-.31).rgb;}
@@ -66,18 +66,6 @@ void main(){
             ao*=.21+.79*smoothstep(.04,.8,length(edge));
             ao*=.37+.63*smoothstep(.04,.28,length(q-(i<2?vec2(.784,1.33):vec2(.852,1.425))));
         }
-    }
-    if(uSkids.z>0.){
-        vec2 q=p.xz-uSkids.xy;
-        vec2 foot=abs(q);
-        float center=length(max(foot-vec2(1.51,uSkids.z-.648),vec2(0.)));
-        float gear=length(max(abs(foot-vec2(1.551,uSkids.z-1.599))-vec2(.235,.539),vec2(0.)));
-        float wing=length(max(abs(q+vec2(0.,2.797))-vec2(2.57,1.251),vec2(0.)));
-        float steps=length(max(abs(q-vec2(3.*uSkids.w,-.171))-vec2(1.083,.688),vec2(0.)));
-        ao*=mix(.194,1.,smoothstep(.09,1.293,center));
-        ao*=mix(.101,1.,smoothstep(.014,.234,gear));
-        ao*=mix(.486,1.,smoothstep(.0,.889,wing));
-        ao*=mix(.492,1.,smoothstep(.0,.35,steps));
     }
     if(d<5.39&&uSprigs>0){
         for(int i=0;i<7;i++){

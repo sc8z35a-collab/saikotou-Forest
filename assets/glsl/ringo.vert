@@ -1,3 +1,4 @@
+uniform vec3 uClipAnchor;
 layout(location=0) in vec3 pos;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec3 uv;
@@ -14,5 +15,5 @@ void main(){
     vec3 visor=(uJoints[2]*vec4(0.,-.018,-.123,1.)).xyz;
     vec3 core=(uJoints[1]*vec4(0.,.085,-.162,1.)).xyz;
     vGlow=vec3(length(vP-visor),length(vP-core),vP.y-uJoints[0][3].y+.842);
-    gl_Position=uVP*vec4(vP,1.);
+    gl_Position=uVP*vec4(vP-uClipAnchor,1.);
 }

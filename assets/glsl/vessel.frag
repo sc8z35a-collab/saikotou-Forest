@@ -24,7 +24,7 @@ vec3 reflections(vec3 dir,float blur){
     if(uHull.w<4.)p.y=(uHull.w+clamp(p.y,.012,.988))*.25;
     else{
         float tile=uHull.w-4.;
-        p=(clamp(p,vec2(.006,.012),vec2(.994,.988))+vec2(mod(tile,2.),floor(tile*.5)))/vec2(2.,6.);
+        p=(clamp(p,vec2(.006,.012),vec2(.994,.988))+vec2(mod(tile,3.),floor(tile/3.)))/vec2(3.,5.);
     }
     vec3 env=textureLod(uProbe,p,blur).rgb;
     float sky=smoothstep(.35,.74,env.b)*smoothstep(-.112,.239,dir.y);
@@ -42,7 +42,7 @@ void main(){
     float f=pow(1.-nv,4.);
     int mat=int(floor(vTex.z+.5));
     vec3 c=vTint;
-    vec3 cell=(vP+n*.149-uRoomOrigin)*uRoomScale;
+    vec3 cell=roomPoint(vP+n*.149);
     float exterior=1.;
     vec2 lum=vec2(0.);
     if(all(lessThan(abs(cell-.5),vec3(.5)))){
@@ -110,6 +110,51 @@ void main(){
     float mirror=.044,gloss=.314;
     float ao=mix(.741,1.,exterior);
     vec3 noise=texture(uNoise,uv*.246).rgb;
+    if(mat>=119&&mat<=122){
+        // Hammered gilt, polished trim and cut crystal. Project grain in
+        // the moving hull frame, then perturb normals back in world space.
+        vec3 local=vec3(dot(p.xz,uRoomAxis),p.y,dot(p.xz,vec2(-uRoomAxis.y,uRoomAxis.x)));
+        vec2 uv=local.xy+local.z*vec2(.613,.327);
+        vec3 fleck=texture(uNoise,uv*.827).rgb-.5;
+        vec3 micro=texture(uNoise,uv*3.179).rgb-.5;
+        vec3 scratch=texture(uNoise,uv*vec2(.47,17.31)).rgb-.5;
+        float reach=1.-smoothstep(10.,59.,vDist);
+        bool metal=mat==119||mat==122;
+        float rough=mat==122?.51:.079;
+        vec3 dent=rough*(fleck*.703+micro*.398+scratch*.29)*reach;
+        if(metal)n=normalize(n+dent);
+        vec3 rr=reflect(-view,n);
+        float grazing=pow(1.-sat(dot(view,n)),4.);
+        vec3 sky=skyColor(vec3(rr.x,abs(rr.y),rr.z));
+        vec3 sea=mix(vec3(.064,.22,.251),vec3(.164,.391,.44),rr.y+1.)*(.279+.721*uDay);
+        vec3 env=mix(sea,sky,smoothstep(-.084,.115,rr.y));
+        vec3 pano=reflections(rr,metal?rough*4.+.51:.293);
+        env=mix(env,pano,.39+.21*(1.-exterior));
+        float rim=pow(sat(1.-abs(rr.y+.039)),19.);
+        float pin=sat(dot(rr,uSun));
+        vec3 sparkle=uDirect*shadeAt(vP,n)*(3.51*pow(pin,264.)+.63*pow(pin,28.));
+        vec3 outLight;
+        if(metal){
+            vec3 pigment=c*vec3(.889,.855,.912)*(.962+.119*fleck.r+.059*scratch.b);
+            vec3 foil=mix(pigment,vec3(1.),.116+.47*grazing);
+            vec3 illumination=lit(vP,n,pigment,.917*ao,.58,0.);
+            vec3 sheen=(.142+.941*env+.263*rim)*foil;
+            sheen+=foil*.132*pow(sat(1.-abs(rr.y-.57)),6.);
+            sheen*=mix(.35,1.,uDay)*(.597+.403*exterior);
+            outLight=illumination*.227+sheen*.935+sparkle*foil;
+            outLight*=.827+.177*sat(dot(n,vec3(.41,.61,-.423))+.39);
+            if(mat==122)outLight*=.883+.213*fleck.g;
+            if(p.y<.367)outLight*=.77+.23*smoothstep(-.19,.367,p.y);
+        }else{
+            float glint=pow(sat(.49+.5*dot(rr,vec3(.27,.893,-.34))),4.);
+            vec3 facet=reflections(refract(-view,n,.662),.459);
+            outLight=c*(.37+.69*facet+.317*glint)+env*(.173+.367*grazing);
+            outLight+=sparkle+vec3(.65,.897,1.071)*pow(glint,5.)*.713;
+            if(mat==121)outLight=outLight*.71+vec3(.171,.151,.193)*(.47+.26*sin(.671*uNow));
+            outLight*=.743+.253*uDay;
+        }
+        outColor=vec4(atmosphere(vP,outLight),1.);return;
+    }
     if(mat==0||mat==17){
         // White gelcoat above a dark waterline, with a thin clear layer.
         mirror=mat==17?.194:.108;

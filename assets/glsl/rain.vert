@@ -1,3 +1,4 @@
+uniform vec3 uClipAnchor;
 uniform mat4 uVP;
 uniform vec3 uEye,uRight;
 uniform vec4 uRoof[18],uAxes[18];
@@ -41,5 +42,5 @@ void main(){
     vPower=smoothstep(.20,1.,d)*(1.-smoothstep(10.,18.,d));
     vPower*=.48*min(1.,.0068/width)*(.62+.38*k.y)*smoothstep(.32,.81,uStorm);
     p+=dir*len*vUv.y+side*width*vUv.x;
-    gl_Position=uVP*vec4(p,1.);
+    gl_Position=uVP*vec4(p-uClipAnchor,1.);
 }

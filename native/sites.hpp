@@ -43,9 +43,15 @@ inline constexpr std::array<PalmSite,20> palms {{
 inline constexpr vec2 headland(-169,1323),ravine(246,1088);
 inline constexpr float keepFloor=24.08f,bridgeTop=22.6f;
 // The yacht origin is at its stern, +Z points out to sea. The launch
-// origins are on their landing skids, directly below the cabin centre.
+// origins lie below the cabin centre. +X on all but the second berth.
 inline constexpr vec2 mooring(91.f,1280.f);
-inline constexpr std::array<vec2,3> landings{{{-63.f,1191.f},{244.f,1205.f},{207.f,832.f}}};
+inline constexpr std::array<vec2,3> landings{{{196,1374},{181,1374},{210,1374}}};
+inline constexpr float pontoon=.84f;
+inline constexpr vec2 quayCenter(225,1363.5f),dragonPier(270,1363.5f);
+inline constexpr float fingerOffset=5.2f,fingerHalf=1.18f;
+inline constexpr float launchDeck(int k){return k==1?.719f:.674f;}
+inline constexpr float launchDoor(int k){return k==1?.044f:k==2?-.219f:-.137f;}
+inline constexpr float launchSide(int k){return k==1?-1.f:1.f;}
 inline constexpr std::array<float,3> launchLength{{10.64f,9.32f,11.16f}};
 inline constexpr float aftDeck=.84f,deckPitch=2.81f;
 inline constexpr float mainDeck=aftDeck+deckPitch,pilotDeck=mainDeck+deckPitch,sunDeck=pilotDeck+deckPitch;

@@ -1,6 +1,6 @@
 #pragma once
 #include "geometry.hpp"
-#include "annex.hpp"
+#include "navigation.hpp"
 #include "research_lift.hpp"
 
 namespace isle {
@@ -85,15 +85,25 @@ struct Vessel : FittedSpace {
             return dot(q,q)<square(width*.5f+radius);
         }
     };
+    Batch gates;
     vector<Rail> rails;
     vector<vec3> taps;
     vec3 center()const{
         vec3 p=lift(site.center,base);
+        if(site.variant==quayId)return p+vec3(-4,1.1f,-16.5f);
+        if(site.variant==dragonId)return p+up*3.18f;
+        if(site.variant==estateId)return lift(estateCenter,base+4.6f);
+        if(site.variant==towerId)return lift(towerCenter,base+35.f);
         if(site.variant==0)return p+vec3(0,5.4f,6.3f);
         if(site.variant<firstCivil)return p+up*1.62f;
         return lift(precincts[site.variant-firstCivil],base+(site.villa?3.5f:1.62f));
     }
-    float radius()const{return site.variant==0?40.6f:site.variant==14?16.f:site.villa?10.76f:8.5f;}
+    float radius()const{
+        if(site.variant==quayId)return 66.f;
+        if(site.variant==dragonId)return 15.6f;
+        if(site.variant==estateId)return 27.5f;
+        if(site.variant==towerId)return 47.f;
+        return site.variant==0?40.6f:site.variant==14?16.f:site.villa?10.76f:8.5f;}
     bool underRing(vec3 p)const{
         vec2 q=plane(p)-site.center;
         if(p.y<base-.1f||p.y>base+7.69f)return false;
@@ -116,6 +126,10 @@ struct Vessel : FittedSpace {
     };
     Grid grid()const{
         vec3 p=lift(site.center,base);
+        if(site.variant==quayId)return {{112,12,108},1.f,p-vec3(56,2,54)};
+        if(site.variant==dragonId)return {{84,68,176},.16f,p-vec3(6.72f,1.92f,14.08f)};
+        if(site.variant==estateId)return {{224,64,124},.212f,center()-vec3(23.744f,6.784f,13.144f)};
+        if(site.variant==towerId)return {{92,244,76},.32f,center()-vec3(14.72f,39.04f,12.16f)};
         if(site.variant==14)return {{160,62,104},.1575f,center()-vec3(12.6f,4.18f,8.19f)};
         if(site.variant==13)return {{120,64,84},.134f,center()-vec3(8.04f,4.13f,5.628f)};
         if(site.variant==12)return {{76,68,112},.108f,center()-vec3(3.64f,4.01f,6.048f)};
@@ -166,15 +180,18 @@ struct Island {
         items.push_back({p,t,yaw,scale,n});
         plant(t,p,yaw,vec3(scale),1,0,n);
     }
-    bool inside(vec3 p)const{
+    bool inside(vec3 p,const Navigation* nav=nullptr)const{
         if(lab::enclosed(plane(p),p.y)||lab::inCanopy(p))return true;
         for(auto& h:houses)if(h.near(plane(p))&&h.inside(p))return true;
-        for(auto& v:fleet)if(v.near(plane(p))&&v.inside(p))return true;
+        for(auto& v:fleet){
+            vec3 local=displacement(nav,v.site.variant).local(p);
+            if(v.near(plane(local))&&v.inside(local))return true;
+        }
         return false;
     }
-    float ground(vec2 p,float before,float step=jumpStep,const lab::LiftState* lift=nullptr)const;
-    bool blocked(vec2 p,float bottom,float h,float r,bool cam=false,const lab::LiftState* lift=nullptr)const;
-    vec3 camera(vec3 pivot,vec3 target,float r=.14f,const lab::LiftState* lift=nullptr)const;
+    float ground(vec2 p,float before,float step=jumpStep,const lab::LiftState* lift=nullptr,const Navigation* nav=nullptr)const;
+    bool blocked(vec2 p,float bottom,float h,float r,bool cam=false,const lab::LiftState* lift=nullptr,const Navigation* nav=nullptr)const;
+    vec3 camera(vec3 pivot,vec3 target,float r=.14f,const lab::LiftState* lift=nullptr,const Navigation* nav=nullptr)const;
     void build(const Storage& files);
     void grow();
     void coastline();

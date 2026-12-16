@@ -72,7 +72,7 @@ void Launch::hull(){
     if(kind==2)for(int j=1;j<=3;j++)
         box({0,roof-.028f,mix(aft,front,j*.25f)},{cut*2,.083f,.056f},Copper,bronze);
     shelter(-w,w,tail,1.258f,y-.195f,roof-.054f);
-    canopy();hatch();legs();
+    canopy();hatch();floats();
 }
 void Launch::sidePanel(float s){
     float top=roof-.357f,tail=-half+.291f;
@@ -125,48 +125,10 @@ void Launch::sidePanel(float s){
     }
 }
 void Launch::hatch(){
-    float outside=w+2.387f;
-    constexpr int steps=7;
-    float t=(outside-w)/steps;
-    float width=opening-.043f;
-    vec3 start(side*outside,.019f,door),end(side*(w-.019f),y,door);
-    for(int j=0;j<steps;j++){
-        vec3 c=mix(start,end,(j+.5f)/steps);
-        c.y=(j+1)*y/steps;
-        box(c-up*.059f,{t+.017f,.119f,width},Titanium,accent);
-        box(c-up*.001f,{t*.83f,.009f,width-.112f},Vent,storm);
-        for(float s:signs){
-            box(c+Z*(s*(width*.5f-.07f)),{.166f,.015f,.026f},Marker,lum);
-            line(c+Z*(s*.51f)+X*(side*t*.38f),c+Z*(s*.51f)+X*(side*t*.38f)+up*.016f,.014f,Chrome,chrome,7,true);
-        }
-    }
-    auto x=plane((start+end)*.5f)+ship.site.center;
-    ship.floors.push_back({x,{outside-w+.047f,width},side>0?ship.base+y:ship.base,
-                          side>0?ship.base:ship.base+y,true});
-    for(float s:signs){
-        auto a=start+Z*(s*opening*.5f),b=end+Z*(s*opening*.5f);
-        strip(a,b,.147f,.067f,Titanium,edge);
-        line(b+X*(side*.056f),b+X*(side*.756f)-up*.201f,.058f,Titanium,storm,9,true);
-        line(b+X*(side*.756f)-up*.205f,a,.035f,Chrome,chrome);
-        if(kind==1||s<0){
-            line(a,a+up*.844f,.026f);
-            line(b,b+up*.844f,.034f);
-            line(a+up*.844f,b+up*.844f,.035f,Titanium,edge,9,true);
-            for(int k=0;k<5;k++)barrier(mix(a,b,(k+.5f)/5)+up*.444f,{.487f,.875f,.067f},false);
-        }
-    }
+    gangway(w-.024f,side,door,y,opening-.051f,edge);
 }
-void Launch::legs(){
-    for(float s:signs)for(float d:signs){
-        vec3 foot((w-.431f)*s,.059f,d*(half-1.599f));
-        soft(foot,{.563f,.135f,1.221f},.059f,Carbon,ink,true);
-        for(float t:signs){
-            vec3 a=foot+Z*(t*.397f),b=foot-X*(s*.263f)+Z*(t*.118f)+up*.436f;
-            line(a,b,.069f,Titanium,steel,10,true);
-            line(a,mix(a,b,.48f),.099f,Satin,storm,12,true);
-            line(a-X*.156f,a+X*.156f,.098f,Chrome,steel,9,true);
-        }
-    }
+void Launch::floats(){
+    Yard::floats(w,-half+.23f,half-.29f,y,accent);
 }
 void Launch::pod(float s){
     // Octagonal nacelle, aft nozzle and split intake with recessed vanes.

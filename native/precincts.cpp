@@ -3,7 +3,7 @@ namespace isle {
 void Island::preparePrecincts(){
     // Save files use persistent integer ids. Relocate any resource affected by
     // a foundation after generation, keeping its population and regrowth timer.
-    for(int k=0;k<int(precincts.size());k++){
+    for(int k=int(civil.size());k<int(precincts.size());k++){
         vec2 p=precincts[k],half=clearanceSize(k);
         auto margin=[&](vec2 q){return length(max(abs(q-p)-half,vec2(0)));};
         float y=land.at(p),r=k>=8?10.5f:7.25f;
@@ -61,7 +61,7 @@ void Island::buildAnnexes(){
         auto& v=fleet[firstCivil+k];
         bool house=k>=int(civil.size());
         v.site={precincts[k]+anchorOffset(k),house,firstCivil+k};
-        v.base=land.at(precincts[k]);
+        v.base=house?land.at(precincts[k]):pontoon-civil[k].floor;
         v.extent=clearanceSize(k)+abs(anchorOffset(k))+vec2(2);
         if(house)yard::modernHome(v,k-int(civil.size()));
         else yard::civilShip(v,k);

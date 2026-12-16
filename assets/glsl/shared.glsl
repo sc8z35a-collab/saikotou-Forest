@@ -3,6 +3,12 @@ uniform vec3 uEye, uSun, uDirect, uAmbient, uFog;
 uniform vec4 uFire,uLamp,uHeadlamp,uBeam;
 uniform highp sampler3D uRoom;
 uniform vec3 uRoomOrigin,uRoomScale;
+uniform vec2 uRoomAxis;
+vec3 roomPoint(vec3 p){
+    vec3 q=p-uRoomOrigin;
+    q.xz=vec2(dot(q.xz,uRoomAxis),dot(q.xz,vec2(-uRoomAxis.y,uRoomAxis.x)));
+    return q*uRoomScale;
+}
 uniform float uNow, uDay, uDusk, uStorm, uDensity, uAerial, uAboard;
 uniform mat4 uShadow;
 uniform sampler2DShadow uDepthMap;
@@ -32,7 +38,7 @@ vec3 lit(vec3 p,vec3 n,vec3 albedo,float ao,float gloss,float transmission){
     float nl=dot(n,uSun);
     float hemi=sat(.61+.39*n.y);
     float sh=shadeAt(p,n);
-    vec3 cell=(p+n*mix(.202,.155,uAboard)-uRoomOrigin)*uRoomScale;
+    vec3 cell=roomPoint(p+n*mix(.202,.155,uAboard));
     vec3 bounce=vec3(0.);
     float room=1.;
     if(all(lessThan(abs(cell-.5),vec3(.5)))){

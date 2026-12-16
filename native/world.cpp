@@ -41,7 +41,7 @@ void Island::build(const Storage& files){
     }
     bakeAO();
 }
-float Island::ground(vec2 p,float before,float step,const lab::LiftState* car)const{
+float Island::ground(vec2 p,float before,float step,const lab::LiftState* car,const Navigation* nav)const{
     if(station&&lab::enclosed(p,before))
         return station->ground(p,before,step,car?*car:lab::LiftState{});
     float best=land.at(p);
@@ -59,9 +59,12 @@ float Island::ground(vec2 p,float before,float step,const lab::LiftState* car)co
             if(y<=before+step)best=max(best,y);
         }
     }
-    for(const auto& v:fleet)if(v.near(p)){
-        for(auto& d:v.floors)if(d.contains(p,.022f)){
-            float y=d.y(p);
+    for(const auto& v:fleet){
+        auto pose=displacement(nav,v.site.variant);
+        vec2 q=pose.local(p);
+        if(!v.near(q))continue;
+        for(auto& d:v.floors)if(d.contains(q,.022f)){
+            float y=d.y(q)+pose.delta.y;
             if(y<=before+step)best=max(best,y);
         }
     }
@@ -76,13 +79,13 @@ float Island::ground(vec2 p,float before,float step,const lab::LiftState* car)co
     });
     return best;
 }
-bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam,const lab::LiftState* car)const{
+bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam,const lab::LiftState* car,const Navigation* nav)const{
     if(station){
         if(station->hits(p,bottom,h,r,cam,car?*car:lab::LiftState{}))return true;
         if(lab::enclosed(p,bottom))return false;
     }
     if(cam&&land.at(p)>bottom-r)return true;
-    if(p.y>1270.f&&lab::seaObstacle(p,bottom,r))return true;
+    if(p.y>1270.f&&bottom<79.f&&lab::seaObstacle(p,bottom,r))return true;
     vec2 dw=p-wreck;
     if(dot(dw,dw)<square(7.f+r)&&bottom+h>.02f){
         // The stranded hull lists to starboard. Taper collision toward its bow
@@ -113,11 +116,19 @@ bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam,const lab::Lif
             if(y>bottom+(cam?.041f:jumpStep+.04f)&&y<bottom+h+.12f)return true;
         }
     }
-    for(const auto& vessel:fleet)if(vessel.near(p)){
-        for(const auto& rail:vessel.rails)if((!cam||rail.camera)&&rail.blocks(p,bottom,h,r))return true;
-        for(const auto& w:vessel.walls)if((!cam||w.camera)&&w.intersects(p,bottom,h,r))return true;
-        for(const auto& f:vessel.floors)if(f.contains(p,.009f)){
-            float surface=f.y(p);
+    for(const auto& vessel:fleet){
+        auto pose=displacement(nav,vessel.site.variant);
+        vec2 q=pose.local(p);
+        if(!vessel.near(q))continue;
+        float base=bottom-pose.delta.y;
+        if(vessel.site.variant==dragonId&&nav&&nav->altitude>.31f){
+            vec2 d=abs(q-dragonPier);
+            if(!cam&&base<3.12f&&base+h>.8f&&d.x>3.438f-r&&d.x<3.623f+r&&d.y<1.01f+r)return true;
+        }
+        for(const auto& rail:vessel.rails)if((!cam||rail.camera)&&rail.blocks(q,base,h,r))return true;
+        for(const auto& w:vessel.walls)if((!cam||w.camera)&&w.intersects(q,base,h,r))return true;
+        for(const auto& f:vessel.floors)if(f.contains(q,.009f)){
+            float surface=f.y(q)+pose.delta.y;
             if(surface>bottom+(cam?.036f:jumpStep+.017f)&&surface<bottom+h+.117f)return true;
         }
     }
@@ -155,12 +166,12 @@ bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam,const lab::Lif
     });
     return hits;
 }
-vec3 Island::camera(vec3 pivot,vec3 target,float r,const lab::LiftState* car)const{
+vec3 Island::camera(vec3 pivot,vec3 target,float r,const lab::LiftState* car,const Navigation* nav)const{
     vec3 d=target-pivot;
     int steps=1+int(length(d)/.095f);
     for(int i=1;i<=steps;++i){
         vec3 p=pivot+d*(float(i)/steps);
-        if(blocked(plane(p),p.y-r,r*2,r,true,car))return pivot+d*(max(0.f,float(i)-1.4f)/steps);
+        if(blocked(plane(p),p.y-r,r*2,r,true,car,nav))return pivot+d*(max(0.f,float(i)-1.4f)/steps);
     }
     return target;
 }
@@ -291,12 +302,8 @@ void Island::detail(PlantPatch& patch,int x,int z)const{
         vec2 p=vec2(x,z)*12.f+vec2(dx,dz);
         float y=land.at(p);if(y<-.45f||land.depth(p)>.012f)continue;
         vec4 m=land.soil(p);
-        bool onPad=false;
-        for(auto pad:landings){
-            vec2 q=abs(p-pad);
-            onPad|=q.x<6.05f&&q.y<6.23f;
-        }
-        for(size_t k=0;k<precincts.size();++k){
+        bool onPad=abs(p.x-225.f)<3.7f&&p.y>1309.f;
+        for(size_t k=civil.size();k<precincts.size();++k){
             auto d=abs(p-precincts[k]);
             onPad|=all(lessThan(d,clearanceSize(int(k))-vec2(.62f)));
         }

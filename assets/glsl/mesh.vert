@@ -1,3 +1,4 @@
+uniform vec3 uClipAnchor;
 layout(location=0) in vec3 pos;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec3 uv;
@@ -36,5 +37,5 @@ void main(){
     vTint=tint.rgb*1.59375*scales.w;
     vP=p;vN=normalize(n);vTex=uv;
     vDist=distance(p,uEye);
-    gl_Position=uVP*vec4(p,1.);
+    gl_Position=uVP*vec4(p-uClipAnchor,1.);
 }

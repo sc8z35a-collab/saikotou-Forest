@@ -3,7 +3,7 @@
 
 namespace isle {
 // Coordinates are from the supplied PV series drawings. Local -Z is the
-// bow, the +X side opens towards the steps. Height includes the skids.
+// bow, the +X side opens towards the gangway. Nominal dimensions exclude the marine floats.
 struct CraftSpec {
     const char* name;
     float length,beam,body,width,inner,height,head,floor,entry,gap;
@@ -18,13 +18,28 @@ inline constexpr std::array<CraftSpec,8> civil{{
     {"Helios Cruiser",9.80f,3.76f,7.25f,3.30f,2.90f,2.85f,1.95f,.56f,5.33f,1.04f},
     {"Marina Yacht",9.00f,4.40f,4.45f,3.10f,2.24f,2.50f,1.88f,.53f,4.23f,1.02f}
 }};
-// Ground centre of each clearing. The last three are the faceted, cantilever
-// and ring houses. Their planning origins follow the architectural drawings.
-inline constexpr int firstCivil=4,firstModern=firstCivil+int(civil.size()),fleetSize=firstModern+3;
+// Stationary models use their physical chart position and a local datum.
+inline constexpr int firstCivil=4,firstModern=firstCivil+int(civil.size()),quayId=15,
+    dragonId=16,estateId=17,towerId=18,fleetSize=19;
 inline constexpr std::array<vec2,11> precincts{{
-    {-116,1213},{70,1127},{255,1004},{-300,521},{252,-746},{46,-1170},
-    {-256,-285},{-55,1252}, {109,1158},{164,875},{72,1227}
+    {225,1374},{238,1374},{251,1374},{184,1353},{197,1353},{210,1353},
+    {235,1353},{249,1353}, {109,1158},{164,875},{72,1227}
 }};
+inline constexpr vec2 estateCenter(195,1256),towerCenter(-204,482);
+struct Berth {
+    vec2 center;
+    float side,door,beam,length;
+    float finger()const{return center.x+side*fingerOffset;}
+};
+inline Berth berthAt(int id){
+    if(id<firstCivil){
+        int k=id-1;
+        return {landings[k],launchSide(k),launchDoor(k),5.27f,launchLength[k]};
+    }
+    int k=id-firstCivil;
+    auto& c=civil[k];
+    return {precincts[k],1.f,c.entry-.5f*c.length,c.width,c.length};
+}
 inline constexpr vec2 clearanceSize(int k){
     return k==10?vec2(14,11):k==9?vec2(9,7):k==8?vec2(6,7):vec2(6,7);
 }

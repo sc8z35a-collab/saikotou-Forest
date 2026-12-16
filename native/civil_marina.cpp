@@ -86,7 +86,9 @@ void Civil::marina(){
 }
 void civilShip(Vessel& ship,int k){
     Civil s(ship,k);
-    if(k!=7){s.keel();s.skids();}
+    if(k!=7)s.keel();
+    // Reference hull above the waterline, sealed twin sponsons below.
+    s.floats(.5f*civil[k].width,.17f,civil[k].length-.18f,civil[k].floor,s.metal);
     switch(k){
         case 0:s.desert();break;
         case 1:s.voyager();break;

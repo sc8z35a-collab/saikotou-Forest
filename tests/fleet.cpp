@@ -30,12 +30,12 @@ int main(int argc,char** argv)try{
         }
         logMessage("Vessel %d: %zu exterior, %zu glazing, %zu cabin triangles; %zu decks, %zu barriers, %zu beds",
             i,triangles(hull.geo.solid),triangles(hull.glass),triangles(hull.cabin),hull.floors.size(),hull.walls.size(),hull.bunks.size());
-        // Start once on dry land per vessel. Every subsequent position must
+        // Start on shore for the yacht, on the pontoon for each launch. Every subsequent position must
         // come from normal walking, including reversals and stair descents.
         float side=i==2?-1.f:1.f,door=i==1?-.137f:i==2?.044f:-.219f;
         sim.restart(false);sim.overlay=0;
         vec2 begin=hull.site.center+(i?vec2(side*5.721f,door):vec2(0,-34.f));
-        sim.save.position=map.land.point(begin);sim.camBase=sim.player().y;
+        sim.save.position=i?lift(begin,pontoon):map.land.point(begin);sim.camBase=sim.player().y;
         auto go=[&](float x,float z,float height=-1.f){
             vec2 destination=hull.site.center+vec2(x,z);
             int count=160+int(105*distance(plane(sim.player()),destination));
@@ -136,7 +136,7 @@ int main(int argc,char** argv)try{
                 go(0,-.342f);go(0,1.199f);go(0,2.126f,height);go(0,.74f);
             }
             go(0,door);go(side*1.47f,door,height);go(side*5.642f,door);
-            require(abs(sim.player().y-hull.base)<.035f,"missed landing");
+            require(abs(sim.player().y-pontoon)<.035f,"missed landing");
         }
         require(!sim.beneathRoof(),"could not leave vessel");
         logMessage("Vessel %d continuous round trip, precipitation and save passed",i);

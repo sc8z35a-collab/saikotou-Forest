@@ -26,7 +26,6 @@ struct Civil : Fitter {
     void keel();
     void nose(int style);
     void doors();
-    void skids();
     void nacelles();
     void desert();
     void voyager();

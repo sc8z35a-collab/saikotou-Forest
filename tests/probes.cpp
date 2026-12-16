@@ -8,22 +8,23 @@ int main(int argc,char** argv) try {
     bool residential=argc==3&&string(argv[2])=="precincts";
     bool craft=residential||(argc==3&&string(argv[2])=="fleet");
     require(argc==2||craft,"probes OUTPUT.ppm [fleet]");
-    const int n=residential?336:448,w=residential?768:1024,h=w/2;
+    const int n=residential?336:448,w=residential?672:1024,h=w/2;
     Session ctx(n,n);
     Storage fs=localDisk("");
     // Bootstrap without an older panorama of the new buildings. This also
     // avoids reflecting a stale image of the building in its neighbour.
     if(residential)fs.image=[load=fs.image](const string& path){
-        if(path=="world/precincts.webp")return Image{1536,2304,Bytes(1536*2304*4,79)};
+        if(path=="world/precincts.webp")return Image{2016,1680,Bytes(2016*1680*4,79)};
         return load(path);
     };
     Island map;map.build(fs);
     Renderer renderer;renderer.create(fs,map);renderer.resize(n,n);
     std::ofstream out(argv[1],std::ios::binary);
-    int nx=residential?2:1,ny=residential?6:4;
+    int nx=residential?3:1,ny=residential?5:4;
     out<<"P6\n"<<w*nx<<" "<<h*ny<<"\n255\n";
     Bytes buf(nx*ny*w*h*3);
     for(int k=residential?firstCivil:0;k<(residential?fleetSize:4);k++){
+        if(craft&&map.fleet[k].site.variant!=k)continue;
         auto position=parking[k%4];
         Frame f;
         f.hour=10.35f;f.time=23;f.storm=.07f;

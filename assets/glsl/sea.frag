@@ -8,6 +8,8 @@ uniform sampler2D uWaves;
 uniform vec4 uRipples[6];
 uniform vec3 uHero;
 uniform vec2 uMooring;
+uniform vec4 uMarina[11],uDragon;
+uniform vec2 uKeel;
 uniform vec3 uPosts[17];
 uniform int uPostCount;
 // RELIEF
@@ -81,6 +83,42 @@ void main(){
             under=max(under,.457*(1.-smoothstep(.03,2.14,q)));
         }
     }
+    // Diffuse contact shadows, reflected topsides and trapped water along
+    // the pontoons. Open water pays only a single bounding test.
+    float washBlue=0.,washGold=0.;
+    if(vLake<.5&&d<172.&&abs(p.x-222.)<57.&&abs(p.z-1355.)<36.){
+        vec2 h=abs(p.xz-vec2(219.,1363.5))-vec2(46.,2.5);
+        vec2 j=abs(p.xz-vec2(225.,1348.))-vec2(3.5,14.);
+        float edge=min(max(h.x,h.y),max(j.x,j.y));
+        for(int i=0;i<11;++i){
+            vec4 site=uMarina[i];
+            vec2 q=p.xz-site.xy;
+            if(abs(q.x)>10.2||abs(q.y)>10.6)continue;
+            float t=q.y/site.w;
+            float side=abs(q.x)-site.z*(1.-.25*t*t);
+            float fall=max(abs(q.y)-site.w,side);
+            edge=min(edge,min(fall,max(abs(q.x-(i==1?-5.2:5.2))-1.18,abs(q.y)-7.5)));
+            washBlue=max(washBlue,1.-smoothstep(-.12,1.98,fall+.63*g.x));
+        }
+        under=max(under,.644*(1.-smoothstep(-.16,1.43,edge)));
+        wake+=.36*(1.-smoothstep(.017,.31,abs(edge+.16*g.x)))*(.45+flow.b);
+    }
+    vec2 bow=p.xz-uDragon.xy;
+    if(uKeel.x<6.&&dot(bow,bow)<2304.){
+        vec2 q=vec2(dot(bow,uDragon.zw),dot(bow,vec2(-uDragon.w,uDragon.z)));
+        if(uKeel.x<2.32&&abs(q.y+.58)<7.454&&abs(q.x)<2.355)discard;
+        float drafted=1.-smoothstep(.07,1.61,uKeel.x);
+        float keel=max(abs(q.y)-8.4,abs(q.x)-3.39*(1.-.679*sq(q.y/8.92)));
+        under=max(under,.714*(1.-smoothstep(-.39,2.35,keel))*drafted);
+        washGold=(1.-smoothstep(-.36,4.66,keel+g.x*1.68))*drafted;
+        float speed=smoothstep(.21,8.,abs(uKeel.y));
+        float aft=6.72-q.y*sign(uKeel.y);
+        float surge=abs(q.x)-(1.98+.28*aft)+.83*flow.g;
+        float crest=(1.-smoothstep(.05,1.38,abs(surge)))*smoothstep(-.01,2.,aft);
+        crest+=.54*(1.-smoothstep(2.,2.01+max(aft,0.)*.13,abs(q.x)))*smoothstep(12.,17.,aft);
+        wake+=drafted*(speed*crest*(1.-smoothstep(19.,41.,aft))+
+            (.26+.73*speed)*(1.-smoothstep(.02,.56,abs(keel+g.y*.32))));
+    }
     vec3 n=normalize(vec3(-g.x*scale,1.,-g.y*scale));
     vec3 r=reflect(-eye,n);
     float noV=clamp(dot(n,eye),0.,1.);
@@ -97,6 +135,8 @@ void main(){
     color*=1.-.53*shadowHull;
     color+=vec3(.058,.06,.069)*uDay*shadowHull*smoothstep(-.04,.11,g.y);
     color=mix(color,sky*vec3(.57,.78,.9),f*(1.-.44*uAerial));
+    color+=vec3(.149,.187,.209)*washBlue*(.47+.69*a.g)*uDay;
+    color=mix(color,vec3(.957,.663,.217)*(.25+.75*uDay),washGold*(.17+.41*sat(g.x+flow.b)));
     float shadow=shadeAt(p,n);
     float sh=pow(max(0.,dot(normalize(eye+uSun),n)),278.);
     color+=vec3(1.,.914,.79)*sh*2.55*uDay*(1.-uStorm)*shadow;

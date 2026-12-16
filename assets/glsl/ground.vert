@@ -1,3 +1,4 @@
+uniform vec3 uClipAnchor;
 layout(location=0) in vec3 pos;
 layout(location=4) in vec4 origin;
 layout(location=5) in vec4 scales;
@@ -15,5 +16,5 @@ void main(){
     vN=normalize(vec3(elev(p-ivec2(s,0))-elev(p+ivec2(s,0)),2.*scales.x,
                         elev(p-ivec2(0,s))-elev(p+ivec2(0,s))));
     vP=vec3(float(p.x),h+pos.y*scales.x,float(p.y));
-    gl_Position=uVP*vec4(vP,1.);
+    gl_Position=uVP*vec4(vP-uClipAnchor,1.);
 }

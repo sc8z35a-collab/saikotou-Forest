@@ -112,7 +112,7 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     }
     {
         auto image=files.image("world/precincts.webp");
-        require(image.w==1536&&image.h==2304,"Bad panoramas for civil spacecraft and houses");
+        require(image.w==2016&&image.h==1680,"Bad panoramas for civil spacecraft and houses");
         residentialProbe.load(image.w,image.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,image.rgba.data(),true,false,true);
     }
     mats.loadArray(files,"surf/%02d.webp",512,512,SurfaceCount);
@@ -187,10 +187,15 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     for(size_t i=0;i<map.ruins.size();++i)ruins[i].load(map.ruins[i].geo);
     for(int id=0;id<int(map.fleet.size());id++){
         const auto& v=map.fleet[id];
+        if(id!=v.site.variant)continue;
         auto& gpu=vessels[id];
         gpu.outside.load(v.geo.solid);
         gpu.cabin.load(v.cabin);
         gpu.glass.load(v.glass);
+        if(id==dragonId){
+            boardingSteps.load(v.geo.leaf);
+            seaGates.load(v.gates);
+        }
         auto field=v.grid();
         auto bytes=files.read(Vessel::lightFile(id));
         ambient.resize(field.count()*3);
@@ -223,6 +228,7 @@ void Renderer::destroy(){
     modernBase.destroy();modernFine.destroy();dockLetters.destroy();
     finishCoat.destroy();maritimeProbe.destroy();residentialProbe.destroy();
     for(auto& batch:facility)batch.destroy();
+    boardingSteps.destroy();seaGates.destroy();
     facility.clear();
     studyScreens.destroy();
     laboratory.destroy();labDepth.destroy();plates.destroy();labBase.destroy();labFine.destroy();
@@ -236,7 +242,12 @@ void Renderer::destroy(){
 }
 void Renderer::send(Program& p,const Frame& f,bool depth){
     p.use();
-    p.set("uVP",depth?shadowVP:f.view.vp);
+    // Avoid cancellation of kilometre-scale translations in the depth
+    // component. Preserve the original projection, including mirror views.
+    mat4 clip=depth?shadowVP:f.view.vp;
+    if(!depth)clip[3]=vec4(0,0,-2.f*f.view.nearZ*f.view.farZ/(f.view.farZ-f.view.nearZ),0);
+    p.set("uVP",clip);
+    p.set("uClipAnchor",depth?vec3(0):f.view.eye);
     p.set("uNow",f.time);
     p.set("uStorm",light.storm);
     p.set("uEye",f.view.eye);
@@ -252,6 +263,7 @@ void Renderer::send(Program& p,const Frame& f,bool depth){
     p.set("uHeadlamp",f.headlamp);p.set("uBeam",f.beam);
     p.set("uLamp",f.lamp);p.set("uFire",f.fire);
     p.set("uInside",f.inside?1.f:0.f);
+    p.set("uRoomAxis",roomAxis);
     p.set("uRoom",13);p.set("uRoomOrigin",roomStart);p.set("uRoomScale",roomScale);
     p.set("uAboard",interiorVessel<0?0.f:1.f);
     p.set("uTiles",0);p.set("uSky",2);p.set("uHeight",3);p.set("uSoil",4);
@@ -423,10 +435,14 @@ void Renderer::drawVessels(const Frame& f,bool depth,bool glass){
         if(id==f.hiddenVessel)continue;
         auto& v=world().fleet[id];
         auto& g=vessels[id];
-        auto origin=lift(v.site.center,v.base);
-        vec3 center=v.center();
+        if(v.site.variant!=id)continue;
+        auto offset=f.navigation.offset(id);
+        Instance transform(offset.delta,offset.yaw);
+        auto origin=offset.global(lift(v.site.center,v.base));
+        vec3 center=offset.global(v.center());
         float d=distance(f.view.eye,center);
-        if(d>(id?(f.aerial?670.f:293.f):(f.aerial?1730.f:675.f))||!fr.visible(center,v.radius()))continue;
+        float range=id==towerId?1150.f:id==dragonId||id==quayId?582.f:id==0?675.f:293.f;
+        if(d>(f.aerial?max(870.f,range*1.79f):range)||!fr.visible(center,v.radius()))continue;
         if(!started){
             send(p,f,depth);
             if(!depth){
@@ -442,12 +458,18 @@ void Renderer::drawVessels(const Frame& f,bool depth,bool glass){
             (id>=firstCivil?residentialProbe:maritimeProbe).bind(15);
             Vessel::Grid grid=v.grid();
             p.set("uHull",vec4(origin,float(id)));
-            p.set("uRoomScale",vec3(1)/grid.meters());p.set("uRoomOrigin",grid.origin);
+            p.set("uRoomScale",vec3(1)/grid.meters());p.set("uRoomOrigin",offset.global(grid.origin));
+            p.set("uRoomAxis",vec2(cos(offset.yaw),sin(offset.yaw)));
             p.set("uAboard",1.f);g.light.bind(13);
         }
-        if(glass){g.glass.draw(stats);continue;}
-        g.outside.draw(stats);
-        if(d<(id?65.f:111.f)&&(id||fr.visible(origin+vec3(0,5.7f,20.248f),22.57f)))g.cabin.draw(stats);
+        if(glass){g.glass.draw(stats,transform);continue;}
+        g.outside.draw(stats,transform);
+        if(id==dragonId){
+            bool closeGates=f.navigation.altitude>.31f||abs(f.wake)>.31f;
+            (closeGates?seaGates:boardingSteps).draw(stats,transform);
+        }
+        float close=id==0||id==quayId?111.f:id<firstModern?29.f:65.f;
+        if(d<close&&(id||fr.visible(origin+vec3(0,5.7f,20.248f),22.57f)))g.cabin.draw(stats,transform);
     }
     if(!depth&&started){
         if(interiorVessel>=0)vessels[interiorVessel].light.bind(13);
@@ -572,15 +594,20 @@ void Renderer::render(const Frame& f){
     }
     roomStart=Interior::start(world().houses[nearest]);
     roomScale=vec3(1)/Interior::meters();
-    visibility[nearest].bind(13);interiorVessel=-1;
+    visibility[nearest].bind(13);interiorVessel=-1;roomAxis={1,0};
+    float bestAmbient=6.01f;
     for(int i=0;i<int(world().fleet.size());++i){
         auto& vessel=world().fleet[i];
+        if(i==f.hiddenVessel||i!=vessel.site.variant)continue;
         auto grid=vessel.grid();
-        auto delta=abs(v.eye-grid.origin-grid.meters()*.5f);
-        if(i!=f.hiddenVessel&&all(lessThan(delta,grid.meters()*.5f+vec3(6.f)))){
-            roomStart=grid.origin;roomScale=vec3(1)/grid.meters();
+        auto offset=f.navigation.offset(i);
+        auto delta=abs(offset.local(v.eye)-grid.origin-grid.meters()*.5f)-grid.meters()*.5f;
+        float rank=length(max(delta,vec3(0)))+(i==quayId?1.f:0.f);
+        if(rank<bestAmbient){
+            bestAmbient=rank;
+            roomStart=offset.global(grid.origin);roomScale=vec3(1)/grid.meters();
+            roomAxis={cos(offset.yaw),sin(offset.yaw)};
             vessels[i].light.bind(13);interiorVessel=i;
-            break;
         }
     }
     glDisable(GL_BLEND);glDisable(GL_CULL_FACE);glEnable(GL_DEPTH_TEST);glDepthMask(GL_TRUE);glDepthFunc(GL_LESS);
@@ -614,11 +641,6 @@ void Renderer::render(const Frame& f){
         auto center=f.showCars?plane(car.center()):vec2(3000);
         terrain.set("uCarGround["+std::to_string(i)+"]",vec4(center,car.model[0].x,car.model[0].z));
     }
-    vec4 pad(0);
-    for(size_t i=0;i<landings.size();++i)if(distance(landings[i],plane(v.eye))<55.f&&f.hiddenVessel!=int(i)+1){
-        pad=vec4(landings[i],launchLength[i]*.5f,i==1?-1.f:1.f);break;
-    }
-    terrain.set("uSkids",pad);
     // Small occluders fall below one sun-shadow texel. Reconstruct their
     // contact patch on the actual ground, including after a pickup.
     int litter=0;
@@ -642,6 +664,14 @@ void Renderer::render(const Frame& f){
     glDepthFunc(GL_LESS);
     glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
     send(sea,f);sea.set("uMooring",f.hiddenVessel==0?vec2(-5000):mooring);
+    for(int i=1;i<firstModern;i++){
+        auto dock=berthAt(i);
+        sea.set("uMarina["+std::to_string(i-1)+"]",vec4(f.hiddenVessel==i?vec2(5000):dock.center,
+            dock.beam*.437f,dock.length*.447f));
+    }
+    auto& nav=f.navigation;
+    sea.set("uDragon",vec4(f.hiddenVessel==dragonId?vec2(5000):nav.center,cos(nav.yaw),sin(nav.yaw)));
+    sea.set("uKeel",vec2(nav.altitude,f.wake));
     for(int i=0;i<6;i++)sea.set("uRipples["+std::to_string(i)+"]",f.ripples[i]);
     seaFeatures(f);
     vec2 p=plane(v.eye);

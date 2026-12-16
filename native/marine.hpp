@@ -63,7 +63,13 @@ struct Yard {
     void fixture(vec3 p,float w,float d,bool cool=false);
     void berth(vec3 p,float width,float length,vec3 tone,vec3 cover,bool across=false);
     void plant(vec3 p,float size);
+    void gangway(float edge,float side,float door,float top,float width,vec3 trim);
+    void floats(float halfWidth,float begin,float end,float deck,vec3 trim);
 };
+void makePier(Vessel& pier);
+void makeDragon(Vessel& dragon);
+void makeEstate(Vessel& house);
+void makeTower(Vessel& house);
 void makeYacht(Vessel& yacht);
 void makeLaunch(Vessel& launch,int kind);
 } // namespace isle::yard

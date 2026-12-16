@@ -58,7 +58,7 @@ struct Tour {
             g.save.solar=11.16f;
             if(cut.shot==Hatch){
                 vec2 start=ship.site.center+vec2(sign*5.581f,door[id]);
-                g.save.position=g.world().land.point(start);
+                g.save.position=lift(start,pontoon);
                 g.save.heading=g.save.yaw=-sign*pi*.5f;
                 g.save.solar=id==1?15.021f:9.42f;
             }else if(cut.shot==Gangway){

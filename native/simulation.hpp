@@ -31,6 +31,7 @@ struct Expedition {
     int seat=-1;
     lab::LiftState lift;
     std::array<ringo::State,ringo::Count> people{};
+    Navigation navigation;
 };
 struct Finger{
     int id=-1;
@@ -70,6 +71,15 @@ struct Simulation {
         bool cockpit=false;
         float speed=0,steer=0,spin=0,brake=0,orbit=0,lean=0,squat=0,pods=1,impact=0;
     } drive;
+    struct Flight {
+        bool pilot=false,air=false,home=false;
+        vec3 rider{0};
+        float thrust=0,rudder=0,heave=0,height=0,orbit=0,tilt=-.234f;
+    } flight;
+    bool boardDragon(vec2 screen);
+    void helmTap(vec2 screen);
+    void navigate(float dt);
+    View sailing()const;
     bool driving()const{return save.seat>=0;}
     bool carBlocks(vec2 p,float y,float h,float radius,int skip=-1)const;
     bool canPark(int id,Parking site)const;
@@ -113,7 +123,7 @@ struct Simulation {
     bool restore();
     vec3 player()const{return save.position;}
     bool ready()const{return intro>=duration&&respawn<=0&&rest<=0;}
-    bool beneathRoof()const{return world().inside(player()+up*.4f)||currentShelter()>=0;}
+    bool beneathRoof()const{return world().inside(player()+up*.4f,&save.navigation)||currentShelter()>=0;}
     void event(Sound s){sound(s);}
 };
 inline int stockLimit(int slot){

@@ -13,6 +13,8 @@ struct Lighting{
 struct Frame{
     View view;
     lab::LiftState lift;
+    Navigation navigation;
+    float wake=0;
     float time=0,hour=9,storm=.07f,fade=0,wet=0,cold=0,distress=0,cinema=0;
     bool inside=false,aerial=false;
     bool showCars=false;
@@ -56,6 +58,8 @@ struct Renderer{
     Texture mats,normals,foliage,skies,heights,soil,ao,noise,foam,kit;
     Texture visibility[sites.size()];
     vec3 roomStart{0},roomScale{1};
+    vec2 roomAxis{1,0};
+    GpuBatch boardingSteps,seaGates;
     int interiorVessel=-1;
     struct VesselBatches {
         GpuBatch outside,cabin,glass;

@@ -2,23 +2,17 @@
 
 namespace isle {
 void Island::prepareBerths(){
-    // Form small grass/gravel clearings, blending into the existing contour.
-    // Generate resources first to keep gather and regrowth ids stable.
-    for(int k=-1;k<int(landings.size());++k){
-        bool quay=k<0;
-        vec2 pad=quay?mooring-vec2(0,15):landings[k];
-        vec2 size=quay?vec2(3.1f,18.f):vec2(6.27f,6.55f);
-        vec2 feather=quay?vec2(2.4f,1.5f):vec2(8.f,9.f);
-        float level=land.at(pad);
+    // Clear both approaches after resource generation, keeping old item IDs.
+    for(int k=0;k<2;++k){
+        vec2 pad=k?vec2(225,1316):mooring-vec2(0,15);
+        vec2 size=k?vec2(4,8):vec2(3.1f,18.f);
+        vec2 feather(2.4f,1.5f);
         auto dist=[&](vec2 q){return length(max(abs(q-pad)-size,vec2(0))/feather);};
         vector<Prop> replant;
         for(auto& c:cells){
             auto& list=c.props;
             list.erase(std::remove_if(list.begin(),list.end(),[&](const Prop& p){
                 vec2 q=plane(p.pos());float d=dist(q);
-                if(!quay&&p.type<=Spruce&&distance(q,pad)<14.45f)return true;
-                if(!quay&&p.type==Coconut&&distance(q,pad)<14.97f)return true;
-                if(!quay&&p.type>=Thorn&&p.type<Nut&&distance(q,pad)<10.03f)return true;
                 if(d>1.28f)return false;
                 auto moved=p;
                 moved.model.origin.y-=land.at(q);
@@ -27,27 +21,19 @@ void Island::prepareBerths(){
                     if(p.id>=0){
                         float s=q.x>pad.x?1.f:-1.f;
                         q.x=pad.x+s*(size.x+1.84f+.73f*fract(q.y*.435f));
-                        if(quay)q.y=min(q.y,pad.y-10.77f);
+                        if(!k)q.y=min(q.y,pad.y-10.77f);
                         moved.model.origin.x=q.x;moved.model.origin.z=q.y;
                     }
                 }
                 replant.push_back(moved);return true;
             }),list.end());
         }
-        if(!quay){
-            for(int j=-17;j<=17;j++)for(int i=-16;i<=16;i++){
-                vec2 p=pad+vec2(i,j);
-                float d=dist(p);
-                if(d>=1.f)continue;
-                int x=int(p.x)+Relief::cx,z=int(p.y)+Relief::cz;
-                float h=mix(level,land.at(p),ease(d));
-                land.elevation[z*Relief::width+x]=uint16_t(round((h+64)*200));
-                if(x%2==0&&z%2==0){
-                    auto& mask=land.soilMap[(z/2)*Relief::sw+x/2];
-                    float weight=1-ramp(0,.62f,d);
-                    mask.y=uint8_t(mix(float(mask.y),184.f+26.f*cos(.77f*i+.42f*j),weight));
-                    mask.z=uint8_t(mask.z*(1-weight));
-                }
+        if(k){
+            // Walk down from the beach, with a flat threshold under the quay.
+            for(int z=1303;z<=1323;z++)for(int x=216;x<=234;x++){
+                float a=ramp(1303,1311,z)*(1-ramp(1315,1323,z))*(1-ramp(2,9,abs(float(x)-225)));
+                float y=mix(land.vertex(x,z),1.43f+.326f*max(0,1313-z),a);
+                land.elevation[(z+Relief::cz)*Relief::width+x+Relief::cx]=uint16_t(round((y+64)*200));
             }
         }
         for(auto& a:replant){
@@ -65,9 +51,15 @@ void Island::buildFleet(){
     for(size_t k=0;k<landings.size();k++){
         auto& v=fleet[k+1];
         v.site={landings[k],false,int(k+1)};
-        v.base=land.at(v.site.center);v.extent={7.3f,7.5f};
+        v.base=pontoon-launchDeck(int(k));v.extent={7.3f,7.5f};
         yard::makeLaunch(v,int(k));
     }
+    auto& pier=fleet[quayId];
+    pier.site={quayCenter,false,quayId};pier.extent={56,54};
+    yard::makePier(pier);
+    auto& dragon=fleet[dragonId];
+    dragon.site={dragonPier,false,dragonId};dragon.extent={7,15};
+    yard::makeDragon(dragon);
 }
 }
 namespace isle::yard {

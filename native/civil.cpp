@@ -132,26 +132,4 @@ void Civil::markings(vec3 p,vec3 n,float width,float height,bool vent){
 void Civil::spar(float a,float b,float x,float base,float height,vec3 tone,int material){
     if(b-a>.001f)box({x,base+.5f*height,.5f*(a+b)},{.048f,height,b-a},material,tone,true);
 }
-void Civil::skids(){
-    float frontLeg[]={1.93f,1.76f,2.54f,1.54f,1.92f,1.31f,2.756f,1.99f};
-    float rearLeg[]={8.83f,7.58f,6.845f,6.58f,5.884f,4.885f,7.9f,7.08f};
-    for(int i=0;i<2;i++)for(float s:signs){
-        float z=i?rearLeg[k]:frontLeg[k];
-        float x=(i&&k==0?2.54f:w*.626f)*s;
-        float top=(k==0?.899f:k==2?.367f:y-.058f),len=k==0?1.185f:k==2?.735f:.961f;
-        vec3 base{x,0,z};
-        soft(base+up*.034f,{.347f,.068f,len},.031f,Rubber,coal);
-        soft(base+up*.083f,{.34f,.052f,len*.884f},.023f,Titanium,metal);
-        for(float a:signs){
-            vec3 foot=base+up*.112f+Z*(a*len*.306f);
-            vec3 root=base+up*top+Z*(a*len*.082f)-X*(s*.153f);
-            strip(foot,root,.087f,.073f,Titanium,steel,X);
-            vec3 ram=foot+X*(s*.081f);
-            line(ram,root+X*(s*.081f),.028f,Chrome,chrome,9);
-            line(mix(ram,root,.542f),root,.047f,Satin,storm,9,true);
-            line(foot-X*.059f,foot+X*.059f,.051f,Titanium,metal,10,true);
-        }
-        barrier(base+up*(top*.5f),{.347f,top,len});
-    }
-}
 } // namespace isle::yard

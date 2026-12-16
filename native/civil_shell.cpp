@@ -128,14 +128,8 @@ void Civil::doors(){
     float width=c.gap,base=y,top=e-.079f;
     float edge=k==7?1.267f:k==2?1.411f:w;
     float start=edge-.026f;
-    int count=int(ceil(y/.187f));
-    float run=k==7?2.971f:edge+.244f*count+.205f;
-    if(k==7){
-        stairX(run,1.567f,door,width-.036f,0,y,count,Teak,pine);
-    }else{
-        stairX(run,edge+.123f,door,width-.029f,0,y,count,Perforated,k==5?pine:metal);
-    }
     float outX=k==7?1.57f:edge+.13f;
+    gangway(outX-.023f,1.f,door,y,width-.022f,k==7?pine:metal);
     floor(clear-.006f,outX,door-.5f*width,door+.5f*width,y,.068f,k==7?Teak:Rubber,k==7?pine:storm);
     if(k==2)top=e-.041f;
     for(float s:signs){

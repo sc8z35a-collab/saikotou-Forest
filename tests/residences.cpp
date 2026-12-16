@@ -24,6 +24,7 @@ int main(int argc,char** argv)try{
         int beginStep=steps;
         auto start=[&](float x,float z){
             sim.save.position=map.land.point(plane(origin)+vec2(x,z));
+            if(k<8)sim.save.position.y=pontoon;
             sim.camBase=sim.player().y;
         };
         auto go=[&](float x,float z,float y=-100.f){
@@ -119,7 +120,8 @@ int main(int argc,char** argv)try{
             auto& c=civil[k];
             logMessage("  extrema x %.3f .. %.3f, y %.3f .. %.3f, z %.3f .. %.3f. Inside %.3f %.3f %.3f",
                 lo.x,hi.x,lo.y,hi.y,lo.z,hi.z,inner.x,inner.y,inner.z);
-            require(abs(size.z-c.length)<.066f&&abs(size.y-c.height)<.026f,"hull length or height");
+            require(abs(size.z-c.length)<.066f&&abs(hi.y-c.height)<.026f,"hull length or height");
+            require(abs(lo.y+v.base+.39f)<.021f,"submerged draft");
             require(abs(-lo.x-.5f*c.beam)<.046f,"breadth at widest fitting");
             require(inner.x<=.5f*c.width+.064f&&inner.y<=c.height+.02f&&inner.z<c.length,"interior outside hull");
             float y=c.floor,z=c.entry;
@@ -136,7 +138,7 @@ int main(int argc,char** argv)try{
             }
             if(k==4)go(.358f,4.166f);
             if(k==5)go(.139f,2.907f);
-            go(.126f,z,y);go(4.157f,z,0);
+            go(.126f,z,y);go(4.157f,z,y);
             require(!sim.beneathRoof(),"shelter outside cabin");
         }
         if(k==8){

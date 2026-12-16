@@ -4,6 +4,7 @@
 #include "photography.hpp"
 #include "research_views.hpp"
 #include "residential_views.hpp"
+#include "marina_views.hpp"
 using namespace isle;
 int main(int argc,char** argv) try {
     require(argc>=5,"capture WIDTH HEIGHT OUTPUT scene [...scene]");
@@ -213,6 +214,7 @@ int main(int argc,char** argv) try {
         photo::closeUp(map,sim.frame,name,sim.aspect);
         photo::station(sim,name);
         photo::residential(sim,name);
+        photo::marina(sim,name);
         if(name.rfind("ringo",0)==0||name.rfind("mikan",0)==0||name.rfind("mike",0)==0||name.rfind("micro",0)==0){
             int hero=name.rfind("mikan",0)==0?ringo::Citrus:name.rfind("mike",0)==0?ringo::Michael:
                 name.rfind("micro",0)==0?ringo::Scout:ringo::Apple;
