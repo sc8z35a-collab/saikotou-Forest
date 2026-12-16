@@ -44,7 +44,13 @@ void Island::build(const Storage& files){
 float Island::ground(vec2 p,float before,float step,const lab::LiftState* car,const Navigation* nav)const{
     if(station&&lab::enclosed(p,before))
         return station->ground(p,before,step,car?*car:lab::LiftState{});
-    float best=land.at(p);
+    float best=inPool(p)?fleet[estateId].base-.54f:land.at(p);
+    for(int k=0;k<3;++k){
+        const auto& shaft=passenger[k];
+        if(fleet[shaft.site].cabins.empty()||!shaft.inCar(p-location(shaft)))continue;
+        float y=fleet[shaft.site].base+(nav?nav->lifts[k].y:shaft.level(0));
+        if(y<=before+step)best=max(best,y);
+    }
     if(lab::inCanopy(lift(p,before)))best=max(best,lab::lobby.y);
     for(auto& house:houses){
         if(!house.near(p))continue;
@@ -84,7 +90,14 @@ bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam,const lab::Lif
         if(station->hits(p,bottom,h,r,cam,car?*car:lab::LiftState{}))return true;
         if(lab::enclosed(p,bottom))return false;
     }
-    if(cam&&land.at(p)>bottom-r)return true;
+    if(cam&&land.at(p)>bottom-r&&!inPool(p))return true;
+    for(int k=0;k<3;++k){
+        const auto& shaft=passenger[k];
+        vec2 d=p-location(shaft);
+        if(abs(d.x)>2.5f+r||abs(d.y)>2.5f+r||fleet[shaft.site].cabins.empty())continue;
+        Ride liftCar=nav?nav->lifts[k]:Ride(shaft.level(0));
+        if(liftCar.blocks(shaft,d,bottom-fleet[shaft.site].base,h,r))return true;
+    }
     if(p.y>1270.f&&bottom<79.f&&lab::seaObstacle(p,bottom,r))return true;
     vec2 dw=p-wreck;
     if(dot(dw,dw)<square(7.f+r)&&bottom+h>.02f){
@@ -302,7 +315,9 @@ void Island::detail(PlantPatch& patch,int x,int z)const{
         vec2 p=vec2(x,z)*12.f+vec2(dx,dz);
         float y=land.at(p);if(y<-.45f||land.depth(p)>.012f)continue;
         vec4 m=land.soil(p);
-        bool onPad=abs(p.x-225.f)<3.7f&&p.y>1309.f;
+        bool onPad=(abs(p.x-225.f)<3.7f&&p.y>1309.f)||
+            all(lessThan(abs(p-estateCenter),vec2(21.5f,13.171f)))||
+            all(lessThan(abs(p-towerCenter),vec2(14.5f,12.5f)));
         for(size_t k=civil.size();k<precincts.size();++k){
             auto d=abs(p-precincts[k]);
             onPad|=all(lessThan(d,clearanceSize(int(k))-vec2(.62f)));

@@ -83,9 +83,10 @@ void Simulation::navigate(float dt){
             vec2 dir=dragonPier-n.center;
             float course=dist>1.07f?atan(-dir.x,dir.y):0.f;
             n.yaw+=clamp(angleDiff(n.yaw,course),-1.14f*dt,1.14f*dt);
-            wanted=116.f;
+            // Highest peak is 163.255 m. This also clears its crowns.
+            wanted=212.f;
             c.thrust=0;
-            if(dist>.012f&&n.altitude>103.f&&abs(angleDiff(n.yaw,course))<.178f){
+            if(dist>.012f&&n.altitude>207.f&&abs(angleDiff(n.yaw,course))<.178f){
                 float rate=clamp(2.f*dist,.067f,45.f);
                 n.center+=safe2(dir)*min(rate*dt,dist);
                 c.thrust=rate;

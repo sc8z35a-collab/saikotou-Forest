@@ -3,22 +3,23 @@ namespace isle {
 void Island::preparePrecincts(){
     // Save files use persistent integer ids. Relocate any resource affected by
     // a foundation after generation, keeping its population and regrowth timer.
-    for(int k=int(civil.size());k<int(precincts.size());k++){
-        vec2 p=precincts[k],half=clearanceSize(k);
+    for(int k=int(civil.size());k<13;k++){
+        vec2 p=k==11?estateCenter:k==12?towerCenter:precincts[k];
+        vec2 half=k==11?vec2(21.391f,13.153f):k==12?vec2(14.2f,12.45f):clearanceSize(k);
         auto margin=[&](vec2 q){return length(max(abs(q-p)-half,vec2(0)));};
-        float y=land.at(p),r=k>=8?10.5f:7.25f;
+        float y=land.at(p),r=k==11?23.f:k==12?16.5f:10.5f;
         vector<Prop> reset;
         for(auto& c:cells){
             auto& props=c.props;
             props.erase(std::remove_if(props.begin(),props.end(),[&](const Prop& prop){
                 vec2 q=plane(prop.pos());float a=margin(q);
-                if(k>=8&&prop.type<=Coconut){
+                if(prop.type<=Coconut){
                     // Keep branches out of the living room view. Retain
                     // low ground cover and a wooded backdrop on both sides.
-                    vec2 axis=vec2(.55f,.835f),d=q-p;
+                    vec2 axis=k>=11?vec2(-.27f,.963f):vec2(.55f,.835f),d=q-p;
                     float depth=dot(d,axis);
-                    if(depth>0&&depth<(k==10?30.f:24.f)&&
-                       abs(dot(d,vec2(axis.y,-axis.x)))<(k==10?14.f:10.f))return true;
+                    if(depth>0&&depth<(k==11?41.f:k==12?31.f:k==10?30.f:24.f)&&
+                       abs(dot(d,vec2(axis.y,-axis.x)))<(k==11?24.f:k==12?15.f:k==10?14.f:10.f))return true;
                 }
                 if(a>=r+1.82f)return false;
                 if(prop.id<0){
@@ -37,7 +38,8 @@ void Island::preparePrecincts(){
                 return true;
             }),props.end());
         }
-        for(int v=-24;v<=24;v++)for(int u=-26;u<=26;u++){
+        int d=int(ceil(half.y+r)),w=int(ceil(half.x+r));
+        for(int v=-d;v<=d;v++)for(int u=-w;u<=w;u++){
             vec2 q=p+vec2(u,v);float a=margin(q);if(a>r)continue;
             int x=int(q.x)+Relief::cx,z=int(q.y)+Relief::cz;
             float elevation=mix(y,land.vertex(int(q.x),int(q.y)),ease(a/r));
@@ -45,7 +47,7 @@ void Island::preparePrecincts(){
             if(x%2==0&&z%2==0){
                 auto& mask=land.soilMap[(z/2)*Relief::sw+x/2];
                 float weight=1.f-ramp(.05f,r*.62f,a);
-                mask.y=uint8_t(mix(float(mask.y),float(k>=8?130:176)+22.f*sin(u*1.14f+.38f*v),weight));
+                mask.y=uint8_t(mix(float(mask.y),130.f+22.f*sin(u*1.14f+.38f*v),weight));
                 mask.z=uint8_t(mask.z*(1.f-weight));
             }
         }
@@ -66,6 +68,10 @@ void Island::buildAnnexes(){
         if(house)yard::modernHome(v,k-int(civil.size()));
         else yard::civilShip(v,k);
     }
+    auto& house=fleet[estateId];
+    house.site={estateOrigin,true,estateId};house.base=land.at(estateCenter);
+    house.extent={46,27};
+    yard::makeEstate(house);
 }
 float Island::lowHeadroom(vec2 p,float y)const{
     const auto& gt=fleet[firstCivil+2];

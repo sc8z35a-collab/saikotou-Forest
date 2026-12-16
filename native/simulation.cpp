@@ -26,7 +26,7 @@ void Simulation::init(const Island& map,const Storage& fs,bool useSave){
         intro=duration;settled=true;camBase=player().y;overlay=1;
         inCover=driving()||beneathRoof();
         vec2 p=plane(player());
-        float water=world().land.water(p);
+        float water=world().surfaceWater(p);
         inWater=!driving()&&!save.navigation.dryDeck(player())&&!lab::enclosed(p,player().y)&&player().y<water-.52f&&water-world().ground(p,player().y,jumpStep,&save.lift,&save.navigation)>1.24f;
         contact=!inWater;
         swimming=inWater?1.f:0.f;
@@ -218,7 +218,7 @@ bool Simulation::buildFire(){
     vec2 p=plane(player()+forward(save.yaw)*1.51f);
     float y=world().land.at(p);
     for(auto& hut:save.huts)if(hut.built&&length(hut.center-lift(p,y))<3.31f)return false;
-    if(world().land.water(p)>y-.27f||world().land.normal(p).y<.89f||abs(player().y-y)>.65f||
+    if(world().surfaceWater(p)>y-.27f||world().land.normal(p).y<.89f||abs(player().y-y)>.65f||
        world().blocked(p,y,1.25f,.42f)||carBlocks(p,y,1.25f,.49f)||world().inside(lift(p,y+.5f)))return false;
     auto it=std::find_if(save.camps.begin(),save.camps.end(),[](const Camp& c){return !c.built;});
     if(it==save.camps.end())it=std::min_element(save.camps.begin(),save.camps.end(),[](const Camp& a,const Camp& b){return a.fuel<b.fuel;});
@@ -258,7 +258,7 @@ void Simulation::useSlot(int k){
 }
 void Simulation::useWorld(vec2 p){
     if(grabbing>.43f||drinking>.33f)return;
-    if(boardDragon(p))return;
+    if(callLift(p)||boardDragon(p))return;
     if(!lab::below(player())&&touchCar(p))return;
     float best=.153f;
     int selected=-1;
@@ -396,7 +396,7 @@ void Simulation::walkStep(float dt){
     float actual=length(q-start)/max(dt,.00001f);
     speed=approach(speed,actual,13,dt);
     float ground=floorY(q,contact?jumpStep:.173f);
-    float water=(save.navigation.dryDeck(player())||lab::enclosed(q,player().y))?-200.f:world().land.water(q);
+    float water=(save.navigation.dryDeck(player())||lab::enclosed(q,player().y))?-200.f:world().surfaceWater(q);
     bool swim=water-ground>1.24f&&player().y<water-.52f;
     if(swim){
         s.position.y=water-1.28f+.054f*sin(clock*3.18f);
@@ -454,7 +454,7 @@ void Simulation::climate(float dt){
     float effort=speed/6.f;
     float stamina=inWater?-.026f-.011f*effort:speed>4.25f?-.0168f:speed<.43f?.069f:.028f;
     v.stamina=sat(v.stamina+dt*stamina);
-    float sea=(save.navigation.dryDeck(player())||lab::enclosed(plane(player()),player().y))?-200.f:world().land.water(plane(player()));
+    float sea=(save.navigation.dryDeck(player())||lab::enclosed(plane(player()),player().y))?-200.f:world().surfaceWater(plane(player()));
     float wet=inWater?.77f:player().y<sea-.12f?.044f:(!inCover&&storm>.5)?storm*.017f:-.0046f;
     v.soaked=sat(v.soaked+dt*(wet-(near>=0?.045f:0.f)));
     if(!inCover&&storm>.77f&&save.hasFlask&&int(save.elapsed/118.f)!=int((save.elapsed-dt)/118.f))
@@ -537,7 +537,7 @@ View Simulation::follow()const{
         vec3 second=camera(upCenter,upCenter+right*(offset*.77f)-dir*.87f);
         if(length(second-upCenter)>d)eye=second;
     }
-    float water=world().land.water(plane(eye));
+    float water=world().surfaceWater(plane(eye));
     if(!lab::enclosed(plane(player()),player().y)&&!save.navigation.dryDeck(player()))eye.y=max(eye.y,water+.198f);
     float fade=ramp(.2f,1.49f,length(eye-center));
     vec3 aim=center+dir*5.65f+right*(offset*fade);
@@ -612,6 +612,7 @@ void Simulation::step(float dt){
     save.elapsed+=dt;
     save.solar+=dt/hourLength;
     liftStep(dt);
+    residenceStep(dt);
     navigate(dt);
     for(auto& route:patrols)route.tick(*this,dt);
     if(driving())driveStep(dt);

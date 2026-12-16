@@ -5,6 +5,10 @@ namespace {
 // Correct older saves only in the clearings whose elevations changed.
 bool reworked(vec2 p){
     if(p.x>-241.f&&p.x<401.f&&p.y>805.f&&p.y<1393.f)return true;
+    if(all(lessThan(abs(p-towerCenter),vec2(41.f))))return true;
+    constexpr vec2 oldLandings[]={{-63,1191},{244,1205},{207,832},{-116,1213},{70,1127},{255,1004},
+        {-300,521},{252,-746},{46,-1170},{-256,-285},{-55,1252}};
+    for(auto center:oldLandings)if(all(lessThan(abs(p-center),vec2(19.f))))return true;
     for(auto center:precincts)if(all(lessThan(abs(p-center),vec2(27.f))))return true;
     return false;
 }

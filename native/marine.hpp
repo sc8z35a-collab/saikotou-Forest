@@ -70,6 +70,8 @@ void makePier(Vessel& pier);
 void makeDragon(Vessel& dragon);
 void makeEstate(Vessel& house);
 void makeTower(Vessel& house);
+void buildHoist(Vessel& house,int serial);
+Batch skyline(const Batch& original,int type);
 void makeYacht(Vessel& yacht);
 void makeLaunch(Vessel& launch,int kind);
 } // namespace isle::yard

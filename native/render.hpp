@@ -61,13 +61,28 @@ struct Renderer{
     vec2 roomAxis{1,0};
     GpuBatch boardingSteps,seaGates;
     int interiorVessel=-1;
+    struct LiftBatches {
+        GpuBatch car,leaves[2];
+        void destroy(){car.destroy();for(auto& door:leaves)door.destroy();}
+    } vertical[3];
+    struct FloorBatches {
+        GpuBatch solid,glass;
+        bool active=false;
+        void destroy(){solid.destroy();glass.destroy();active=false;}
+    };
     struct VesselBatches {
-        GpuBatch outside,cabin,glass;
+        GpuBatch outside,cabin,glass,distant;
+        vector<FloorBatches> levels;
         Texture light;
-        void destroy(){outside.destroy();cabin.destroy();glass.destroy();light.destroy();}
+        void destroy(){
+            outside.destroy();cabin.destroy();glass.destroy();light.destroy();distant.destroy();
+            for(auto& level:levels)level.destroy();
+            levels.clear();
+        }
     } vessels[fleetSize];
     Program finishCoat;
     Texture maritimeProbe,residentialProbe;
+    void drawLevels(const Vessel& v,VesselBatches& g,const Frame& f,bool glass,bool depth);
     void drawVessels(const Frame& frame,bool depth,bool glass);
     struct LabBatches {
         bool ready=false;

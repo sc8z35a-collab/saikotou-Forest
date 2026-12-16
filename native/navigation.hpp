@@ -1,6 +1,6 @@
 #pragma once
 #include "core.hpp"
-#include "annex.hpp"
+#include "vertical.hpp"
 
 namespace isle {
 // World-space geometry is authored once at the pier. Motion is the same
@@ -14,6 +14,7 @@ struct Displacement {
 };
 struct Navigation {
     std::array<float,firstModern> heave{};
+    std::array<Ride,3> lifts{Ride(.9f),Ride(.15f),Ride(.15f)};
     vec2 center=dragonPier;
     float yaw=0,altitude=0,swell=0;
     Displacement offset(int id)const{
@@ -30,6 +31,7 @@ struct Navigation {
         if(!std::isfinite(length(center))||abs(center.x)>1120||abs(center.y)>1900||
            !std::isfinite(yaw)||abs(yaw)>pi+.001f||!(altitude>=0&&altitude<=228)||
            !(abs(swell)<.6f))return false;
+        for(int i=0;i<3;i++)if(!lifts[i].valid(passenger[i]))return false;
         for(float a:heave)if(!(abs(a)<.068f))return false;
         return true;
     }

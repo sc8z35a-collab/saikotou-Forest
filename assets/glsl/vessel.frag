@@ -32,6 +32,20 @@ vec3 reflections(vec3 dir,float blur){
     return mix(env,skyColor(dir),sky*.897);
 }
 // INSTRUMENTS
+float readout(vec2 q,int value){
+    int table[10]=int[10](63,6,91,79,102,109,125,7,127,111);
+    int mask=table[clamp(value,0,9)];
+    vec2 d=abs(q);
+    float line=1.;
+    if((mask&1)!=0)line=min(line,length(max(abs(q-vec2(0.,-.3))-vec2(.122,.018),0.)));
+    if((mask&2)!=0)line=min(line,length(max(abs(q-vec2(.127,-.15))-vec2(.018,.127),0.)));
+    if((mask&4)!=0)line=min(line,length(max(abs(q-vec2(.127,.15))-vec2(.018,.127),0.)));
+    if((mask&8)!=0)line=min(line,length(max(abs(q-vec2(0.,.3))-vec2(.122,.018),0.)));
+    if((mask&16)!=0)line=min(line,length(max(abs(q-vec2(-.127,.15))-vec2(.018,.127),0.)));
+    if((mask&32)!=0)line=min(line,length(max(abs(q-vec2(-.127,-.15))-vec2(.018,.127),0.)));
+    if((mask&64)!=0)line=min(line,length(max(d-vec2(.122,.018),0.)));
+    return 1.-smoothstep(.004,.026,line);
+}
 void main(){
     vec3 p=vP-uHull.xyz;
     vec3 view=normalize(uEye-vP);
@@ -49,6 +63,13 @@ void main(){
         vec3 b=textureLod(uRoom,cell,0.).rgb;
         exterior=smoothstep(.063,.789,b.r);
         lum=b.gb;
+    }
+    if(mat>=130&&mat<150){
+        int v=mat-129;
+        vec2 q=vTex.xy-.5;
+        float a=v<10?readout(q,v):max(readout(q+vec2(.19,0.),v/10),readout(q-vec2(.19,0.),v%10));
+        vec3 tint=mix(vec3(.036,.041,.054),vec3(1.14,.879,.527),a);
+        outColor=vec4(atmosphere(vP,tint),1.);return;
     }
     if(mat==10||mat==11||mat==12){
         c*=mat==12?.99:1.067;
@@ -80,12 +101,13 @@ void main(){
         vec2 uv=p.xz;
         vec3 a=texture(uWaves,uv*.151+vec2(.016,.021)*uNow).rgb;
         vec3 b=texture(uWaves,uv.yx*.281-vec2(.013,.038)*uNow).rgb;
-        vec2 slope=(a.xy+b.yx-1.)*.204;
+        vec2 slope=(a.xy+b.yx-1.)*.349;
         n=normalize(n+vec3(slope.x,0.,slope.y));
         vec3 rr=reflect(-view,n);
         float fr=pow(1.-sat(dot(n,view)),3.09);
         float spark=pow(sat(dot(rr,uSun)),360.)*uDay;
-        vec3 col=reflections(rr,.577)*(.52+.58*fr)+c*(.49+.073*a.b)*(.36+.64*uDay);
+        vec3 mirrorImage=mix(reflections(rr,.463),skyColor(rr),.21+.24*fr);
+        vec3 col=mirrorImage*(.57+.58*fr)+c*(.612+.092*a.b)*(.29+.71*uDay);
         col+=vec3(1.41,1.29,1.12)*spark;
         outColor=vec4(atmosphere(vP,col),clamp(.37+.63*fr+.53*spark,.24,.94));return;
     }
@@ -268,7 +290,7 @@ void main(){
         bool metal=group==3||group==8||(group==2&&part<3);
         mirror=metal?.22:group==7?.214:group==4?.117:group==5?.056:group==0?.046:.014;
         gloss=metal?.66:group==7?.797:group==5?.46:group==1?.139:.23;
-        if(group==4&&part<7){
+        if(group==4&&part<7&&uHull.w==17.&&p.y<.89){
             float caustic=texture(uNoise,uv*.427+vec2(.037,-.052)*uNow).g;
             float b=texture(uNoise,uv.yx*.529+vec2(.019,.062)*uNow).r;
             c*=.89+.74*pow(sat(1.-abs(caustic-b)*2.),12.);

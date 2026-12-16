@@ -112,6 +112,8 @@ struct Simulation {
     void step(float dt);
     void climate(float dt);
     void liftStep(float dt);
+    void residenceStep(float dt);
+    bool callLift(vec2 p);
     void walkStep(float dt);
     void makeFrame();
     void dynamicProps();

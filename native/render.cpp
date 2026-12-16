@@ -1,4 +1,5 @@
 #include "render.hpp"
+#include "marine.hpp"
 #include "interior.hpp"
 #include "research.hpp"
 
@@ -190,6 +191,13 @@ void Renderer::create(const Storage& files,const Island& map,int q){
         if(id!=v.site.variant)continue;
         auto& gpu=vessels[id];
         gpu.outside.load(v.geo.solid);
+        if(v.geo.solid.indices.size()>14500)gpu.distant.load(yard::skyline(v.geo.solid,id));
+        gpu.levels.resize(v.storeys.size());
+        for(auto& c:v.cabins){
+            auto& cab=vertical[c.serial];
+            cab.car.load(c.car);
+            for(int k=0;k<2;k++)cab.leaves[k].load(c.leaves[k]);
+        }
         gpu.cabin.load(v.cabin);
         gpu.glass.load(v.glass);
         if(id==dragonId){
@@ -228,6 +236,7 @@ void Renderer::destroy(){
     modernBase.destroy();modernFine.destroy();dockLetters.destroy();
     finishCoat.destroy();maritimeProbe.destroy();residentialProbe.destroy();
     for(auto& batch:facility)batch.destroy();
+    for(auto& cab:vertical)cab.destroy();
     boardingSteps.destroy();seaGates.destroy();
     facility.clear();
     studyScreens.destroy();
@@ -462,8 +471,13 @@ void Renderer::drawVessels(const Frame& f,bool depth,bool glass){
             p.set("uRoomAxis",vec2(cos(offset.yaw),sin(offset.yaw)));
             p.set("uAboard",1.f);g.light.bind(13);
         }
+        if(!v.cabins.empty()||!v.storeys.empty())drawLevels(v,g,f,glass,depth);
         if(glass){g.glass.draw(stats,transform);continue;}
-        g.outside.draw(stats,transform);
+        float switchover=(id==quayId||id==0?93.f:id==towerId?109.f:id>=firstModern?67.f:37.f);
+        if(depth)switchover*=.663f;
+        if(quality==0)switchover*=.772f;
+        if(v.geo.solid.indices.size()>14500&&d>switchover)g.distant.draw(stats,transform);
+        else g.outside.draw(stats,transform);
         if(id==dragonId){
             bool closeGates=f.navigation.altitude>.31f||abs(f.wake)>.31f;
             (closeGates?seaGates:boardingSteps).draw(stats,transform);
@@ -634,7 +648,7 @@ void Renderer::render(const Frame& f){
     }else{
     gatherGround(f);
     send(terrain,f);
-    terrain.set("uShaft",lab::well);
+    terrain.set("uShaft",lab::well);terrain.set("uInfinity",basin);
     for(int i=0;i<12;++i)terrain.set("uTrace["+std::to_string(i)+"]",f.trace[i]);
     for(int i=0;i<int(cars.size());++i){
         const auto& car=f.vehicles[i];

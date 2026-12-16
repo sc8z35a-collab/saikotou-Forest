@@ -87,7 +87,7 @@ cars)
     linktest cars
     "$build/cars" "$out"
     ;;
-fleet|lab|residences|walker|harbor)
+fleet|lab|residences|walker|harbor|estate|tower)
     linktest "$mode"
     "$build/$mode" "$out"
     ;;
@@ -119,5 +119,5 @@ record)
     ffmpeg -v warning -y -i "$out/film.mp4" -f f32le -ar 48000 -ac 2 -i "$out/sound.f32" \
         -c:v copy -c:a aac -b:a 160k -movflags +faststart -shortest "$out/$video.mp4"
     ;;
-*) echo "Usage: tools/test-native.sh [test | harbor | residences | precincts | bake-fleet | bake-lab | probes | cars | fleet | lab | ruins | traverse | day | display | capture SCENE... | record [walk|tour]]" >&2; exit 2;;
+*) echo "Usage: tools/test-native.sh [test | harbor | estate | tower | residences | precincts | bake-fleet | bake-lab | probes | cars | fleet | lab | ruins | traverse | day | display | capture SCENE... | record [walk|tour]]" >&2; exit 2;;
 esac

@@ -86,6 +86,16 @@ struct Vessel : FittedSpace {
         }
     };
     Batch gates;
+    struct Cabin {
+        int serial;
+        Batch car,leaves[2];
+    };
+    vector<Cabin> cabins;
+    struct Storey {
+        float level;
+        Batch interior,glass;
+    };
+    vector<Storey> storeys;
     vector<Rail> rails;
     vector<vec3> taps;
     vec3 center()const{
@@ -201,6 +211,9 @@ struct Island {
     void buildFleet();
     void buildAnnexes();
     void preparePrecincts();
+    float surfaceWater(vec2 p)const{
+        return inPool(p)?fleet[estateId].base+.867f:land.water(p);
+    }
     float lowHeadroom(vec2 p,float y)const;
     void understory();
     void gradeTrack();
