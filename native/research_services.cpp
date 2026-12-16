@@ -104,9 +104,12 @@ void Builder::services(Type type){
             ring(hand-X*.171f,X,.111f,.014f,Paint,lastRed,16,5);
             line(hand-X*.171f-Z*.109f,hand-X*.171f+Z*.109f,.01f,Paint,lastRed);
             line(hand-X*.171f-up*.11f,hand-X*.171f+up*.11f,.01f,Paint,lastRed);
-            line(hand+up*.362f,hand+up*.362f-X*.148f,.089f,Satin,storm,14,true);
-            line(hand+up*.362f-X*.15f,hand+up*.362f-X*.16f,.073f,Gel,cream,16,true);
-            line(hand+up*.362f-X*.161f,hand+up*.394f-X*.161f-Z*.043f,.005f,Satin,ink,5);
+            line(hand+up*.362f,hand+up*.362f-X*.114f,.068f,Satin,storm,14,true);
+            gauge(hand+up*.362f-X*.112f,-X,.097f,.461f+1.84f*p.offset);
+            for(float s:signs){
+                vec3 base=hand+up*(.142f*s);
+                line(base-up*.019f,base+up*.019f,r+.022f,Chrome,steel,9,true);
+            }
         }
         interior(false);
     }

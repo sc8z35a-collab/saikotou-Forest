@@ -96,6 +96,7 @@ void Builder::room(Type type){
     shell(type);
     services(type);
     benches(type);
+    roomDetail(type);
 }
 void Builder::chair(vec3 p,float a,vec3 tone){
     auto at=[&](vec3 c){return p+yawed(c,a);};
@@ -167,17 +168,28 @@ void Builder::rack(vec3 p,float a,int style){
     for(int i=0;i<8;i++){
         vec3 q=at({0,.205f+.251f*i,-.483f});
         out->box(q,{.794f,.226f,.058f},Satin,style?industrial:ink,1,a);
-        plate(q-z*.033f,-x*.461f,up*.134f,Slats,graphite,-z);
+        const int panels[]={6,1,5,0,3,7,4,6};
+        int offset=int(abs(p.z*9.312f+p.x*4.314f))%8;
+        plate(q-z*.035f,-x*.538f,up*.207f,finish(7,panels[(i+offset)%8],LivePanel),vec3(1),-z);
+        vec3 rail=q-z*.051f-x*.326f;
+        line(rail-up*.071f,rail+up*.071f,.014f,Chrome,steel,6,true);
         for(int j=0;j<3;j++)out->box(q+x*(.277f+.039f*j)-z*.037f,
             {.022f,.047f,.019f},Marker,j==1?ice:i%4?jade:amber,1,a);
     }
+    for(int j=0;j<2;j++)
+        plate(at({0,.574f+j*1.066f,.482f}),x*.803f,up*1.044f,finish(7,style?2:j?1:4),vec3(1),z);
     for(float s:signs){
+        for(int j=0;j<2;j++)plate(at({.439f*s,.574f+j*1.066f,0}),-z*(.917f*s),up*1.036f,
+                                   finish(7,style?8:j?4:1),aluminium,x*s);
         line(at({s*.398f,.089f,-.509f}),at({s*.398f,2.133f,-.509f}),.012f,Chrome,chrome,6);
     }
 }
 void Builder::cart(vec3 p,float w){
     box(p+up*.623f,{w,.235f,6.92f},Titanium,graphite,true);
     box(p+up*.793f,{w+.108f,.133f,6.93f},SteelFloor,aluminium);
+    for(float s:signs)for(int i=-2;i<=2;i++){
+        plate(p+vec3(s*(w*.5f+.073f),.657f,i*1.336f),Z*(s*1.286f),up*.201f,finish(6,0),yellow,X*s);
+    }
     barrier(p+up*.447f,{w,.899f,6.987f});
     for(float s:signs){
         box(p+X*(s*w*.5f)+up*.657f,{.139f,.224f,6.801f},Safety,yellow);
@@ -196,6 +208,8 @@ void Builder::cart(vec3 p,float w){
         box(drum+Z*(s*1.965f)-up*.955f,{w-.177f,.452f,.312f},Paint,yellow);
         line(drum+Z*(s*2.684f),drum+Z*(s*2.734f),.603f,Titanium,steel,28,true);
         ring(drum+Z*(s*2.738f),Z,.467f,.044f,Chrome,storm,19);
+        plate(drum+Z*(s*2.746f),X*(s*.593f),up*.593f,finish(2,4),vec3(1),Z*s);
+        for(int j=0;j<12;j++)fastener(drum+Z*(s*2.735f)+.546f*(X*cos(j*tau/12)+up*sin(j*tau/12)),Z*s,.027f);
     }
 }
 } // namespace isle::lab

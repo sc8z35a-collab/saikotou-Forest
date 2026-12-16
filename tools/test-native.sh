@@ -63,6 +63,7 @@ bake-lab)
     ;;
 test)
     python3 tools/check_materials.py
+    python3 tools/research_materials.py verify
     linktest gameplay
     "$build/gameplay" "$out"
     linktest capture

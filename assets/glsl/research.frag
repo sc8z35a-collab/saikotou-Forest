@@ -11,6 +11,16 @@ uniform vec2 uCarTravel,uDimensions;
 uniform float uRange;
 uniform vec3 uHero;
 out vec4 outColor;
+// The source boards are never filtered as atlases. Every cutout has an
+// independent mip chain. The sign of the table value selects resolution.
+uniform sampler2DArray uLabBase,uLabFine;
+uniform ivec4 uLabIndex[43];
+vec3 stock(int code,vec2 uv){
+    int i=clamp(code,0,170),layer=uLabIndex[i>>2][i&3];
+    vec2 dx=dFdx(uv)*.79,dy=dFdy(uv)*.79;
+    if(layer>0)return textureGrad(uLabFine,vec3(uv,float(layer-1)),dx,dy).rgb;
+    return textureGrad(uLabBase,vec3(uv,float(-layer-1)),dx,dy).rgb;
+}
 // INSTRUMENTS
 vec3 plaque(int id,vec2 uv){
     vec2 wh=vec2(8.,10.);
@@ -169,7 +179,26 @@ void main(){
     float fade=1.-smoothstep(11.,37.,d);
     float gloss=.221,metal=0.,ao=1.,height=0.;
     float aa=clamp(length(fwidth(st)),.0005,.3);
-    if(m==26||m==27){
+    vec3 emission=vec3(0.);
+    if(m>=63&&m<=67){
+        // Coated doors, anodised fittings, instrument faces, prismatic
+        // diffusers and padded blankets share a board but react differently.
+        vec2 uv=mix(vec2(.006),vec2(.994),vTex.xy);
+        vec3 paint=stock(raw/100-1,uv);
+        float v=luminance(paint);
+        float relief=m==67?.034:m==64?.013:m==65?.004:.006;
+        height=relief*v;
+        metal=m==64?.63:m==63?.22:m==65?.161:.028;
+        gloss=m==64?.49:m==67?.131:m==65?.713:.374;
+        gloss+=.134*(v-.47)+.075*(grain.b-.5);
+        tint*=paint*(m==65?1.174:1.061);
+        if(m==65){
+            float chroma=max(paint.r,max(paint.g,paint.b))-min(paint.r,min(paint.g,paint.b));
+            emission=.49*tint*smoothstep(.16,.48,chroma)+tint*.107;
+        }
+        if(m==66)emission=paint*vTint*.838;
+        ao*=.814+.216*smoothstep(.043,.308,v);
+    }else if(m==26||m==27){
         bool rock=m==27;
         vec3 pat=texture(uTiles,vec3(st*(rock?.233:.361),rock?5.:92.),-.41).rgb;
         vec3 strata=texture(uTiles,vec3(st*.092+(noise.xy-.5)*.034,rock?4.:85.)).rgb;
@@ -198,8 +227,15 @@ void main(){
                 tint*=1.-(.333*hair(tie,.007,aa+.002)+.118*hair(gridDistance(bay+.5),.0008,aa*.31))*fade;
             }
         }
-        gloss=.106;
-    }else if(floorMat||m==31||m==59||m==29){
+        vec2 rockUV=st*(rock?.231:.143)+.037*noise.xy;
+        int tile=rock?(uArea==8?137:38):uArea==3?36:34;
+        vec3 weather=stock(tile,rockUV);
+        float wear=luminance(weather);
+        float amount=rock?.697:sea?.084:uArea==3?.391:.227;
+        tint*=vec3(1.)+amount*(weather-(rock?.438:.515));
+        height+=wear*amount*(rock?.163:.028);
+        gloss=.079+.064*wear;
+    }else if(floorMat||m==31||m==59||m==29||m==58){
         vec3 fine=texture(uTiles,vec3(st*.432,floorMat?77.:85.),-.16).rgb;
         if(floorMat){
             vec3 detail=texture(uTiles,vec3(st*mat2(.63,.37,-.37,.63)*.361,77.)).rgb;
@@ -224,6 +260,23 @@ void main(){
         metal=m==39?.292:.053;
         tint*=field;
         height=(v*.0023+scratch*.00031);
+        // Standard 1.20 m modules, 600 mm panels and 900 mm tread plates.
+        // Keep the metre grid independent of an 8 m corridor's end cuts.
+        bool clean=uArea==7||uArea==1;
+        bool hard=uArea==8||uArea==0||uArea==3||uArea==4||uArea==5;
+        int surface=m==39?(uArea==8||cab?117:120):m==48?85:m==31?76:m==59?83:m==29?
+            (clean?87:hard?127:81):m==58?81:clean?83:hard?125:85;
+        vec2 tile=st*(m==39?1.1111:m==31?.654:m==29?.417:m==58?.286:clean?.390625:.29412);
+        vec3 skin=stock(surface,tile);
+        float h0=luminance(skin);
+        float lift=m==39?.41:m==31?.378:m==29?.37:m==58?.175:m==48?.36:clean?.29:.27;
+        float mid=m==39?.482:m==31?.66:m==29?(hard?.624:.806):m==58?.81:hard?.513:.671;
+        tint*=vec3(1.)+lift*(skin-mid);
+        if(m==48)tint*=vec3(.934,.968,1.);
+        if(m==29&&hard)tint*=vec3(.918,.963,1.02);
+        if(m==39)metal=.444;
+        height+=h0*(m==39?.0114:m==31?.0196:m==29?.009:m==58?.005:.0046);
+        gloss=clamp(gloss+(h0-mid)*.178+(noise.r-.5)*.17,.023,.962);
     }else if(m==2||m==3||m==4||m==22||m==20||m==49||m==35||m==30||m==36){
         metal=m==20?.996:m==2?.852:m==3?.581:m==22?.561:m==4?.243:.131;
         gloss=m==20?.999:m==4?.381:m==3?.617:m==2?.902:.851;
@@ -243,6 +296,9 @@ void main(){
         float l=m==33||m==61?gridDistance(q):abs(fract(q.y)-.5);
         float weave=smoothstep(.082,.151,l);
         tint*=mix(.63,1.04-.724*weave,(1.-smoothstep(.011,.044,aa))*fade);
+        vec3 perf=stock(m==33?118:m==61?53:25,st*1.31);
+        tint*=vec3(.786)+perf*.718;
+        height=luminance(perf)*.011;
         metal=.326;gloss=.281;
     }else if(m==32){
         float stripe=sin(15.6*(st.x+st.y));
@@ -334,5 +390,5 @@ void main(){
         if(m==36)result+=vec3(.017,.224,.193);
         if(m==20)result=mix(result,env,.754);
     }
-    outColor=vec4(veil(result,d),alpha);
+    outColor=vec4(veil(result+emission,d),alpha);
 }

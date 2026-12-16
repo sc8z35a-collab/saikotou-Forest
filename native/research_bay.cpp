@@ -162,6 +162,7 @@ void Builder::bay(Type type){
         stripe({-54,-drop+.011f,28+s*8.216f},{54,-drop+.011f,28+s*8.216f},.167f,.014f,yellow);
     }
     orbiter(orbital);
+    bayDetail(orbital);
 }
 void Builder::orbiter(bool orbital){
     // Modular spacecraft suspended between the lifting stands.

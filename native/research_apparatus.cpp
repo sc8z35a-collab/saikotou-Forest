@@ -324,6 +324,9 @@ void Builder::benches(Type t){
                     vec3 q=p+vec3(k*1.764f,.697f+1.384f*i,0);
                     soft(q,{1.689f,1.323f,2.911f},.119f,Titanium,i?(k%2?steel:yellow):industrial,true);
                     for(float y:signs)box(q+X*(y*.481f),{.121f,1.39f,2.99f},Rubber,graphite);
+                    for(float side:signs)
+                        plate(q+Z*(side*1.459f),X*(side*1.449f),up*1.068f,
+                              finish(18,((k+4)*2+i+j)%8),i?aluminium:vec3(1),Z*side);
                     label(q-Z*1.466f,-X*.672f,up*.321f,77,-Z);
                 }
                 rack(p+X*(s*4.44f),-s*pi*.5f,1);

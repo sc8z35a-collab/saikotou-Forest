@@ -72,7 +72,9 @@ struct Renderer{
     };
     vector<LabBatches> facility;
     Program laboratory,labDepth;
-    Texture plates;
+    Texture plates,labFine,labBase;
+    std::array<GLint,172> labIndex{};
+    void loadResearchFinishes(const Storage& files);
     void drawResearch(const Frame& frame,bool depth,bool glass);
     void seaFeatures(const Frame& frame);
     GpuBatch patch,ocean,pond;

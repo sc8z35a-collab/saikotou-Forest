@@ -152,6 +152,7 @@ void Builder::run(int style){
     }
 }
 void Builder::lining(int style){
+    liningDetail(style,false);
     // Local +Z runs away from the corridor. Door bays and glazed fronts
     // replace full panels, so no wall spans a traversable opening.
     bool rock=style==Mine||style==Service||style==Rail;
@@ -228,6 +229,7 @@ void Builder::crossing(float width){
 void Builder::bulkhead(int style,bool portal){
     // Sliding halves are parked in their wall pockets. A full 4.5 m
     // central aisle remains after the protective end caps.
+    if(portal)liningDetail(style,true);
     bool railLine=style==Rail;
     float w=railLine?6.f:4.f;
     float edge=railLine?2.991f:2.241f;
@@ -235,6 +237,10 @@ void Builder::bulkhead(int style,bool portal){
         box({0,3.953f,0},{w*2,7.974f,.429f},Concrete,industrial,true);
         for(float s:signs){
             box({s*1.11f,1.771f,0},{2.182f,3.54f,.529f},Titanium,graphite);
+            for(float d:signs){
+                inset({s*1.094f,1.728f,d*.268f},Z*d,1.969f,3.124f,
+                      finish(12,s*d<0?8:0),.059f,graphite);
+            }
             box({s*2.257f,1.786f,0},{.276f,3.573f,.61f},Safety,yellow);
         }
         return;

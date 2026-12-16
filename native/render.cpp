@@ -68,7 +68,10 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     finishCoat.create(files,"mesh.vert","vessel.frag");
     laboratory.create(files,"research.vert","research.frag");
     labDepth.create(files,"research.vert","depth.frag");
-    if(map.station)facility.resize(map.station->kits.size());
+    if(map.station){
+        facility.resize(map.station->kits.size());
+        loadResearchFinishes(files);
+    }
     {
         auto img=files.image("world/plates.webp");
         require(img.w==2048&&img.h==800,"Invalid research sign atlas");
@@ -206,7 +209,7 @@ void Renderer::destroy(){
     finishCoat.destroy();maritimeProbe.destroy();residentialProbe.destroy();
     for(auto& batch:facility)batch.destroy();
     facility.clear();
-    laboratory.destroy();labDepth.destroy();plates.destroy();
+    laboratory.destroy();labDepth.destroy();plates.destroy();labBase.destroy();labFine.destroy();
     for(auto& tex:visibility)tex.destroy();
     patch.destroy();ocean.destroy();pond.destroy();
     hero.destroy();effects.destroy();ship.destroy();

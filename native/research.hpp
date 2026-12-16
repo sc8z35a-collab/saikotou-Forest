@@ -33,8 +33,15 @@ enum FinishExtra {
     Grate, MonitorBank, Lens, Aqua, Globe, Harness, SteelFloor, Cushion,
     Plant, Aperture, Cable, Paint, Backlight, Graphic, Slope, RubberFloor,
     Solar, Stripe, AmberSignal, Calm, Basin, Belt, Coating, ElevatorDisplay,
-    LampGrille, Cove, Viscous, Fibre, MeshVent, Buffer
+    LampGrille, Cove, Viscous, Fibre, MeshVent, Buffer,
+    EnamelPanel, AlloyPanel, LivePanel, Diffuser, PadPanel
 };
+// The two lower digits describe the finish, the high digits select the
+// board cell, 1-based. Large world surfaces instead use metre-space UVs.
+constexpr int finish(int sheet,int cell,int material=AlloyPanel){
+    return 100*(9*sheet+cell+1)+material;
+}
+static_assert(EnamelPanel==63&&PadPanel==67);
 constexpr vec3 yellow(.976f,.622f,.05f),lastRed(.784f,.082f,.052f),
     industrial(.608f,.584f,.524f),cement(.585f,.558f,.512f),
     pale(.882f,.866f,.825f),graphite(.139f,.148f,.161f),aluminium(.63f,.669f,.689f),
@@ -48,6 +55,17 @@ struct Builder : yard::Yard {
     void stripe(vec3 a,vec3 b,float w,float h,vec3 tone);
     void label(vec3 c,vec3 u,vec3 v,int sprite,vec3 n,vec3 color=vec3(1));
     void bulkhead(int style,bool portal);
+    void inset(vec3 p,vec3 n,float w,float h,int art,float depth=.052f,vec3 surround=graphite);
+    void fastener(vec3 center,vec3 n,float r=.023f);
+    void grill(vec3 p,vec3 n,float w,float h,int art,int slats);
+    void gauge(vec3 p,vec3 n,float r,float angle);
+    void splice(vec3 p,vec3 n,int kind);
+    void bayDetail(bool orbital);
+    void cabinetDetail(vec3 c,vec3 n,int kind);
+    void liningDetail(int style,bool portal);
+    void roomDetail(Type type);
+    void carDetail();
+    void shaftDetail();
     void run(int style);
     void lining(int style);
     void crossing(float width);

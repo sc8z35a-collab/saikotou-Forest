@@ -72,6 +72,7 @@ void Builder::headhouse(){
     }
 }
 void Builder::shaft(){
+    shaftDetail();
     box({0,-2.247f,0},{6.319f,.49f,5.578f},Concrete,cement);
     for(float s:signs){
         box({s*3.002f,29.19f,0},{.353f,62.594f,5.317f},Concrete,cement);
@@ -137,6 +138,7 @@ void Builder::shaft(){
         ring({1.416f,60.453f,-1.741f+.085f*j},Z,.481f,.024f,Satin,aluminium,18,4);
 }
 void Builder::cab(){
+    carDetail();
     // A 4.00 x 4.40 m clear through car. Side glazing is directly behind
     // the handrails so cables, guides and the passing wall remain visible.
     box({0,-.149f,0},{4.251f,.28f,4.475f},Titanium,storm);
@@ -200,6 +202,8 @@ void Builder::door(bool landing){
             box(edge+Z*(d*.055f),{.029f,2.473f,.022f},Chrome,steel);
             vec3 panel(0,s*.566f+1.372f,.049f*d);
             box(panel,{.842f,.924f,.018f},ServicePanel,landing?cement:industrial);
+            plate(panel+Z*(d*.011f),X*(.827f*d),up*.907f,
+                  finish(14,landing?1:s>0?3:4,EnamelPanel),vec3(.961f),Z*d);
             for(float k:signs){
                 vec3 bolt=panel+X*(.354f*k)+up*(.377f*s);
                 line(bolt,bolt+Z*(d*.016f),.018f,Satin,storm,8,true);

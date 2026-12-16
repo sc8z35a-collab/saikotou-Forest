@@ -53,6 +53,7 @@ public:
         locations.clear();
     }
     void use()const{glUseProgram(name);}
+    void setIntegers(const string& n,int groups,const GLint* data){glUniform4iv(var(n),groups,data);}
     void set(const string& n,int p){glUniform1i(var(n),p);}
     void set(const string& n,float p){glUniform1f(var(n),p);}
     void set(const string& n,vec2 p){glUniform2fv(var(n),1,value_ptr(p));}
