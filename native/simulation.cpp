@@ -38,6 +38,7 @@ void Simulation::restart(bool initial){
     save=Expedition{};drive=Drive{};
     save.position=world().land.point(strand);
     gone.assign(world().itemCount,0);
+    patrol.start(*this);
     intro=initial?0:duration;clock=0;saveInterval=0;
     settled=!initial;contact=true;
     speed=walk=vertical=gait=swimming=airborne=rest=0;
@@ -362,6 +363,9 @@ void Simulation::walkStep(float dt){
         float height=1.707f-.524f*world().lowHeadroom(q,base);
         if(world().blocked(q,base+.024f,height,.268f,false,&save.lift)||carBlocks(q,base+.024f,1.707f,.268f))return false;
         for(auto& hut:s.huts)if(hut.blocks(lift(q,base+.024f),1.707f,.268f))return false;
+        vec2 walker=plane(save.apple.feet);
+        if(abs(base-save.apple.feet.y)<1.56f&&distance(q,walker)<.494f&&
+           distance(q,walker)<distance(plane(player()),walker))return false;
         s.position.x=q.x;s.position.z=q.y;
         return true;
     };
@@ -589,6 +593,7 @@ void Simulation::step(float dt){
     save.elapsed+=dt;
     save.solar+=dt/hourLength;
     liftStep(dt);
+    patrol.tick(*this,dt);
     if(driving())driveStep(dt);
     else walkStep(dt);
     climate(dt);
@@ -706,6 +711,8 @@ void Simulation::makeFrame(){
     auto& v=save.vitals;
     f.inside=inCover&&!driving();f.lift=save.lift;
     showVehicles();
+    f.apple.visible=!opening&&distance(f.view.eye,save.apple.feet)<99.f&&!lab::below(f.view.eye);
+    if(f.apple.visible)ringo::articulate(f.apple,save.apple,world(),clock,storm);
     f.player=player();
     f.collected=&gone;
     f.wet=max(wetLens,inWater?.62f:0.f);
@@ -754,7 +761,7 @@ void Simulation::makeFrame(){
 
 namespace {
 struct Header {
-    uint32_t magic=0x54534f46U, version=7, size=0, count=0,checksum=0;
+    uint32_t magic=0x54534f46U, version=8, size=0, count=0,checksum=0;
 };
 }
 bool Simulation::store()const{
@@ -781,12 +788,13 @@ bool Simulation::restore(){
     Header h;
     in.read(reinterpret_cast<char*>(&h),sizeof(h));
     if(!in||h.magic!=Header{}.magic)return false;
+    bool fromSeven=h.version==7&&h.size==offsetof(Expedition,apple)&&h.count==gone.size();
     bool previous=h.version==6&&h.size==offsetof(Expedition,lift)&&h.count==gone.size();
     bool legacy=(h.version==5&&h.size==offsetof(Expedition,motors)&&h.count==gone.size())||
         (h.count==uint32_t(world().initialItems)&&
         ((h.version==3&&h.size==offsetof(Expedition,gathered))||
          (h.version==4&&h.size==offsetof(Expedition,fronds))));
-    if(!previous&&!legacy&&(h.version!=Header{}.version||h.size!=sizeof(save)||h.count!=gone.size()))return false;
+    if(!fromSeven&&!previous&&!legacy&&(h.version!=Header{}.version||h.size!=sizeof(save)||h.count!=gone.size()))return false;
     Bytes raw(h.size+sizeof(float)*h.count);
     if(!in.read(reinterpret_cast<char*>(raw.data()),raw.size())||h.checksum!=crc32(0,raw.data(),uInt(raw.size())))return false;
     Expedition state;
@@ -803,8 +811,12 @@ bool Simulation::restore(){
     for(auto& car:state.motors)if(!std::isfinite(length(car.center))||!std::isfinite(car.yaw)||
             abs(car.center.x)>576||abs(car.center.y)>1472)return false;
     if(!state.lift.valid())return false;
+    if(!fromSeven&&!previous&&!legacy&&!state.apple.valid())return false;
     save=state;
+    patrol=ringo::Walk{};
+    if(legacy||previous||fromSeven)patrol.start(*this);
     if(legacy||(previous&&!driving())){adaptToTerrain();migrateParking();}
+    if(fromSeven&&!driving()&&!lab::enclosed(plane(player()),player().y))adaptToTerrain();
     if(driving())save.position=world().land.point(save.motors[save.seat].center);
     return true;
 }

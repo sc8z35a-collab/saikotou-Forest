@@ -66,6 +66,9 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     pack.create(files,"screen.vert","pack.frag");
     enamel.create(files,"car.vert","car.frag");
     carDepth.create(files,"car.vert","depth.frag");
+    appleCoat.create(files,"ringo.vert","ringo.frag");
+    appleDepth.create(files,"ringo.vert","depth.frag");
+    for(int i=0;i<2;i++)appleman[i].load(ringo::body(i==1));
     finishCoat.create(files,"mesh.vert","vessel.frag");
     laboratory.create(files,"research.vert","research.frag");
     labDepth.create(files,"research.vert","depth.frag");
@@ -207,6 +210,7 @@ void Renderer::destroy(){
     for(auto& h:homes)h.destroy();
     for(auto& h:ruins)h.destroy();
     for(auto& h:vessels)h.destroy();
+    appleCoat.destroy();appleDepth.destroy();for(auto& b:appleman)b.destroy();
     finishCoat.destroy();maritimeProbe.destroy();residentialProbe.destroy();
     for(auto& batch:facility)batch.destroy();
     facility.clear();
@@ -379,6 +383,18 @@ void Renderer::drawWorld(const Frame& f,bool depth,bool alpha){
     for(int l=0;l<levels;l++)for(int t=0;t<FormCount;++t)
         if(!draws[l][t].empty())part(objects[l][t]).draw(stats,draws[l][t]);
 }
+void Renderer::drawApple(const Frame& f,bool depth){
+    auto& pose=f.apple;
+    if(!pose.visible)return;
+    Frustum fr(depth?shadowVP:f.view.vp);
+    float range=distance(pose.center,f.view.eye);
+    if(range>96.f||!fr.visible(pose.center,1.22f))return;
+    Program& p=depth?appleDepth:appleCoat;
+    send(p,f,depth);
+    if(!depth){probe.bind(15);p.set("uOrchard",15);}
+    p.matrices("uJoints[0]",ringo::JointCount,pose.joint.data());
+    appleman[range>(quality==0?6.5f:13.f)].draw(stats);
+}
 void Renderer::drawVessels(const Frame& f,bool depth,bool glass){
     Frustum fr(depth?shadowVP:f.view.vp);
     Program& p=depth?shadow:finishCoat;
@@ -546,7 +562,7 @@ void Renderer::render(const Frame& f){
     glClear(GL_DEPTH_BUFFER_BIT);
     glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(1.25f,1.8f);
     if(!buried&&(!f.aerial||v.eye.y<190.f)){
-        collect(f,true);drawWorld(f,true,false);drawCars(f,true,false);drawVessels(f,true,false);drawResearch(f,true,false);drawWorld(f,true,true);
+        collect(f,true);drawWorld(f,true,false);drawCars(f,true,false);drawApple(f,true);drawVessels(f,true,false);drawResearch(f,true,false);drawWorld(f,true,true);
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
     reflection=vec4(0);
@@ -593,7 +609,7 @@ void Renderer::render(const Frame& f){
     terrain.set("uSprigs",litter);
     for(auto& d:ground)patch.draw(stats,d);
     collect(f,false);
-    drawWorld(f,false,false);drawCars(f,false,false);drawVessels(f,false,false);drawResearch(f,false,false);drawWorld(f,false,true);
+    drawWorld(f,false,false);drawCars(f,false,false);drawApple(f,false);drawVessels(f,false,false);drawResearch(f,false,false);drawWorld(f,false,true);
     glDepthFunc(GL_LEQUAL);
     send(sky,f);
     sky.set("uFront",v.front);sky.set("uRight",v.right*(t*v.aspect));sky.set("uTop",v.top*t);flat();

@@ -1,6 +1,7 @@
 #pragma once
 #include "world.hpp"
 #include "graphics.hpp"
+#include "ringo.hpp"
 #include "vehicle.hpp"
 #include <map>
 namespace isle {
@@ -20,6 +21,7 @@ struct Frame{
     std::array<CarPose,cars.size()> vehicles{};
     vec3 player{0,-100,0};
     vec4 fire{0,-100,0,0},lamp{0,-100,0,0};
+    ringo::Pose apple;
     const Model* actor=nullptr;
     const Model* effects=nullptr;
     const vector<float>* collected=nullptr;
@@ -91,6 +93,9 @@ struct Renderer{
         vec3 pivot{0};
         void destroy(){coach.destroy();windows.destroy();wheel.destroy();lamps.destroy();driver.destroy();helm.destroy();}
     } motors[cars.size()][2];
+    Program appleCoat,appleDepth;
+    GpuBatch appleman[2];
+    void drawApple(const Frame& frame,bool depth);
     Program enamel,carDepth;
     Texture detail,conceptDetails,probe;
     void drawCars(const Frame& frame,bool depth,bool glass);

@@ -213,6 +213,24 @@ int main(int argc,char** argv) try {
         photo::closeUp(map,sim.frame,name,sim.aspect);
         photo::station(sim,name);
         photo::residential(sim,name);
+        if(name.rfind("ringo",0)==0){
+            auto& f=sim.frame;
+            ringo::State bot;bot.feet=map.land.point({18.62f,1247.45f});
+            bot.yaw=2.99f;
+            if(name=="ringosalute")bot.gesture=1.52f;
+            if(name=="ringowalk"){bot.cycle=3.29f;bot.pace=1.186f;}
+            ringo::articulate(f.apple,bot,map,1.67f,.01f);
+            f.actor=nullptr;f.storm=.035f;f.hour=name=="ringodusk"?18.57f:14.79f;
+            auto shot=[&](vec3 eye,vec3 point,float angle){
+                f.view.set(bot.feet+yawed(eye,bot.yaw),bot.feet+yawed(point,bot.yaw),angle,sim.aspect);
+            };
+            if(name=="ringoface")shot({.104f,1.571f,-.664f},{0,1.488f,0},38.f);
+            else if(name=="ringochest")shot({.05f,1.32f,-.78f},{0,1.221f,0},38.f);
+            else if(name=="ringoback")shot({-.43f,1.43f,2.74f},{0,.867f,0},38.f);
+            else if(name=="ringosalute")shot({-.21f,1.162f,-1.746f},{0,1.275f,0},32.f);
+            else if(name=="ringowalk")shot({-1.83f,1.25f,-1.85f},{0,.869f,0},42.f);
+            else shot({.596f,1.157f,-2.827f},{0,.866f,0},37.5f);
+        }
         double t=now();
         r.render(sim.frame);glFinish();
         logMessage("%s: %.3fs, %d draws, %d tris",name.c_str(),now()-t,r.stats.draws,r.stats.triangles);
