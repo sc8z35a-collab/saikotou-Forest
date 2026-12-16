@@ -50,6 +50,29 @@ void Renderer::drawLevels(const Vessel& v,VesselBatches& g,const Frame& f,bool g
         }
         (glass?buf.glass:buf.solid).draw(stats);
     }
+    if(!v.pieces.empty()&&lateral<101.f){
+        Frustum fr(depth?shadowVP:f.view.vp);
+        vector<Instance> visible;
+        for(size_t k=0;k<v.pieces.size();++k){
+            auto& model=v.pieces[k];
+            auto& buf=g.pieces[k];
+            if(glass&&model.glass.indices.empty())continue;
+            float far=(model.outdoor?79.f:21.f)*(depth?.81f:1.f)+model.bounds;
+            visible.clear();
+            for(auto& pose:model.poses){
+                vec3 p(pose.origin);
+                vec3 d=p-f.view.eye;
+                if(!model.outdoor&&abs(d.y+1.38f)>4.91f)continue;
+                if(dot(d,d)<far*far&&fr.visible(p,model.bounds))visible.push_back(pose);
+            }
+            if(visible.empty())continue;
+            if(!buf.active){
+                buf.solid.load(model.mesh);buf.glass.load(model.glass);
+                buf.active=true;
+            }
+            (glass?buf.glass:buf.solid).draw(stats,visible);
+        }
+    }
     if(glass||lateral>47.f)return;
     for(auto& cabin:v.cabins){
         auto& h=passenger[cabin.serial];

@@ -193,6 +193,7 @@ void Renderer::create(const Storage& files,const Island& map,int q){
         gpu.outside.load(v.geo.solid);
         if(v.geo.solid.indices.size()>14500)gpu.distant.load(yard::skyline(v.geo.solid,id));
         gpu.levels.resize(v.storeys.size());
+        gpu.pieces.resize(v.pieces.size());
         for(auto& c:v.cabins){
             auto& cab=vertical[c.serial];
             cab.car.load(c.car);

@@ -112,6 +112,14 @@ int main(int argc,char** argv)try{
         auto& vessel=island.fleet[id];
         Irradiance field(vessel.grid());
         field.voxelize(vessel.geo.solid);field.voxelize(vessel.cabin);
+        for(auto& level:vessel.storeys)field.voxelize(level.interior);
+        Batch tmp;
+        for(auto& item:vessel.pieces)for(auto& inst:item.poses){
+            tmp.clear();
+            mat3 heading(lateral(inst.origin.w),up,-forward(inst.origin.w));
+            tmp.append(item.mesh,vec3(inst.origin),heading);
+            field.voxelize(tmp);
+        }
         field.write("assets/"+Vessel::lightFile(id));
     }
     return 0;

@@ -5,21 +5,22 @@ void Island::preparePrecincts(){
     // a foundation after generation, keeping its population and regrowth timer.
     for(int k=int(civil.size());k<13;k++){
         vec2 p=k==11?estateCenter:k==12?towerCenter:precincts[k];
-        vec2 half=k==11?vec2(21.391f,13.153f):k==12?vec2(14.2f,12.45f):clearanceSize(k);
+        vec2 half=k==11?vec2(21.391f,13.153f):k==12?vec2(14.2f,16.65f):clearanceSize(k);
         auto margin=[&](vec2 q){return length(max(abs(q-p)-half,vec2(0)));};
-        float y=land.at(p),r=k==11?23.f:k==12?16.5f:10.5f;
+        float y=land.at(p),r=k==11?23.f:k==12?24.5f:10.5f;
         vector<Prop> reset;
         for(auto& c:cells){
             auto& props=c.props;
             props.erase(std::remove_if(props.begin(),props.end(),[&](const Prop& prop){
                 vec2 q=plane(prop.pos());float a=margin(q);
+                if(k==12&&a<.41f&&prop.id<0&&prop.type>=Thorn&&prop.type<=LeafFall)return true;
                 if(prop.type<=Coconut){
                     // Keep branches out of the living room view. Retain
                     // low ground cover and a wooded backdrop on both sides.
                     vec2 axis=k>=11?vec2(-.27f,.963f):vec2(.55f,.835f),d=q-p;
                     float depth=dot(d,axis);
-                    if(depth>0&&depth<(k==11?41.f:k==12?31.f:k==10?30.f:24.f)&&
-                       abs(dot(d,vec2(axis.y,-axis.x)))<(k==11?24.f:k==12?15.f:k==10?14.f:10.f))return true;
+                    if(depth>0&&depth<(k==11?41.f:k==12?51.f:k==10?30.f:24.f)&&
+                       abs(dot(d,vec2(axis.y,-axis.x)))<(k==11?24.f:k==12?19.f:k==10?14.f:10.f))return true;
                 }
                 if(a>=r+1.82f)return false;
                 if(prop.id<0){
@@ -72,6 +73,10 @@ void Island::buildAnnexes(){
     house.site={estateOrigin,true,estateId};house.base=land.at(estateCenter);
     house.extent={46,27};
     yard::makeEstate(house);
+    auto& high=fleet[towerId];
+    high.site={towerCenter,true,towerId};high.base=land.at(towerCenter);
+    high.extent={16.f,16.f};
+    yard::makeTower(high);
 }
 float Island::lowHeadroom(vec2 p,float y)const{
     const auto& gt=fleet[firstCivil+2];

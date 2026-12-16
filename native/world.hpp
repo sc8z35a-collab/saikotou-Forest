@@ -96,6 +96,15 @@ struct Vessel : FittedSpace {
         Batch interior,glass;
     };
     vector<Storey> storeys;
+    // A fitted model is retained once, then drawn at full scale at the
+    // physical centre of each installation. Collision is never streamed out.
+    struct Piece {
+        Batch mesh,glass;
+        vector<Instance> poses;
+        float bounds=0;
+        bool outdoor=false;
+    };
+    vector<Piece> pieces;
     vector<Rail> rails;
     vector<vec3> taps;
     vec3 center()const{

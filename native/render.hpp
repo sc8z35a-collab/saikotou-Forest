@@ -72,12 +72,13 @@ struct Renderer{
     };
     struct VesselBatches {
         GpuBatch outside,cabin,glass,distant;
-        vector<FloorBatches> levels;
+        vector<FloorBatches> levels,pieces;
         Texture light;
         void destroy(){
             outside.destroy();cabin.destroy();glass.destroy();light.destroy();distant.destroy();
             for(auto& level:levels)level.destroy();
-            levels.clear();
+            for(auto& kit:pieces)kit.destroy();
+            levels.clear();pieces.clear();
         }
     } vessels[fleetSize];
     Program finishCoat;

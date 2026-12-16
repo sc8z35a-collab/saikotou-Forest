@@ -23,6 +23,13 @@ struct Walk {
         };
         check(house.geo.solid);check(house.glass);check(house.cabin);
         for(auto& b:house.storeys){check(b.interior);check(b.glass);}
+        size_t fitted=0,copies=0;
+        for(auto& b:house.pieces){
+            check(b.mesh);check(b.glass);
+            fitted+=(b.mesh.indices.size()+b.glass.indices.size())/3*b.poses.size();
+            copies+=b.poses.size();
+        }
+        if(fitted)logMessage("Fittings: %zu unique models, %zu installations, %zu instanced triangles",house.pieces.size(),copies,fitted);
         for(auto& c:house.cabins){check(c.car);check(c.leaves[0]);check(c.leaves[1]);}
         logMessage("Site %d: %zu triangles, %zu beds, %zu taps, %zu floor plates, %zu walls, %zu rails, %zu lifts",
             id,total,house.bunks.size(),house.taps.size(),house.floors.size(),house.walls.size(),house.rails.size(),house.cabins.size());

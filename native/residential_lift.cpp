@@ -83,7 +83,8 @@ bool Simulation::callLift(vec2 point){
         if(site.cabins.empty())continue;
         float y=player().y-site.base;
         bool inside=h.inCar(d)&&abs(liftCar.y-y)<.27f;
-        if(!inside||liftCar.phase)return false;
+        if(!inside)continue;
+        if(liftCar.phase)return false;
         int selected=-1;
         float best=.126f;
         for(int i=0;i<h.stops;i++){
