@@ -16,7 +16,7 @@ uniform vec3 uHero;
 out vec4 outColor;
 // The source boards are never filtered as atlases. Every cutout has an
 // independent mip chain. The sign of the table value selects resolution.
-uniform sampler2DArray uLabBase,uLabFine;
+uniform sampler2DArray uLabBase,uLabFine,uPanels;
 uniform ivec4 uLabIndex[43];
 vec3 stock(int code,vec2 uv){
     int i=clamp(code,0,170),layer=uLabIndex[i>>2][i&3];
@@ -252,7 +252,23 @@ void main(){
     if(m==13||m==14||m==25||m==34||m==37||m==56||m==68){
         vec3 c;
         if(m==37){if(length(vTex.xy-.5)>.502)discard;c=planet(vTex.xy,tint);}
-        else if(m==68)c=telemetry(raw/100-1,vTex.xy,tint);
+        else if(m==68){
+            // Index by workstation and actual room. Stagger the refreshes
+            // and keep one screen in four on live local instrumentation.
+            int feed=raw/100-1;
+            int slot=abs(int(vNumber+.5)*7+feed);
+            float time=uNow*.04166667+.137*float(slot);
+            float phase=fract(time);
+            float selectPanel=mod(float(slot*3)+floor(time),25.);
+            vec2 uv=clamp(vTex.xy,.001,.999);
+            vec3 page=texture(uPanels,vec3(uv,selectPanel),-.38).rgb;
+            float cursor=exp(-122.*abs(uv.y-fract(uNow*.13+.044*float(slot))));
+            page*=1.19+.066*cursor;
+            page+=vec3(.024,.035,.041)*smoothstep(.22,.86,uv.x-uv.y*.53);
+            float mixIn=smoothstep(.0,.038,phase)*(1.-smoothstep(.884,.956,phase));
+            if(slot%4==1)mixIn=0.;
+            c=mix(telemetry(feed,uv,tint),page,mixIn);
+        }
         else if(m==56)c=elevator(vTex.xy);
         else if(m==34)c=mix(planet(vTex.xy,tint),scope(13,vTex.xy,tint),.19);
         else c=scope(m,vTex.xy,tint);

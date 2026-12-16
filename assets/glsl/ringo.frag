@@ -1,6 +1,7 @@
 // COMMON
 in vec3 vP,vN,vC,vTex,vLocal,vGlow;
-uniform sampler2D uOrchard;
+uniform sampler2D uOrchard,uCanvas;
+uniform int uWalker;
 out vec4 outColor;
 vec3 environment(vec3 r,float lod){
     vec2 uv=vec2(atan(r.z,r.x)/TAU+.5,clamp(.5-asin(clamp(r.y,-1.,1.))/3.141593,.018,.982)*.25);
@@ -22,7 +23,21 @@ void main(){
     float grain=texture(uNoise,vec2(vLocal.x+vLocal.z*.6,vLocal.y+vLocal.z*.39)*4.2).b;
     float flecks=texture(uNoise,vTex.xy*vec2(3.,.25)).b;
     vec3 result;
-    if(id==5){
+    if(id>=8){
+        int k=id-8;
+        vec2 at=vec2(k%4,k/4);
+        vec2 st=clamp(vTex.xy,.011,.989);
+        vec3 surface=texture(uCanvas,(at+st)*.25,-.48).rgb;
+        // Keep unprinted edges of the photographic turnarounds out of
+        // the sidewalls where the curved surface is nearly tangent.
+        if(k<4)surface=mix(surface,vec3(.255,.183,.143),smoothstep(.79,.96,min(surface.r,min(surface.g,surface.b))));
+        float fabric=texture(uNoise,vTex.xy*vec2(1.03,.873)).b;
+        if(k==10||k==11)surface=mix(surface,vec3(.29,.268,.237),.341);
+        if(k==8)surface=min(surface,vec3(.51,.48,.41));
+        c*=surface*(.943+.112*fabric);
+        float gloss=k<4?.133:k==12?.273:.071;
+        result=lit(p,n,c,ao,gloss,.0);
+    }else if(id==5){
         float pulse=.91+.08*sin(uNow*2.53);
         result=c*vec3(.93,1.53,1.64)*pulse;
     }else if(id==6||id==7){
@@ -36,7 +51,7 @@ void main(){
     }else{
         bool red=id==0;
         float lacquer=0.;
-        if(red){
+        if(red&&uWalker==0){
             vec3 xyz=vLocal*144.;
             vec3 s=seed(floor(xyz));
             vec3 d=fract(xyz)-.24-s*.52;
@@ -69,6 +84,6 @@ void main(){
         result=sqrt(max(vec3(0.),l))*(.961+.079*flecks);
     }
     float halo=exp(-vGlow.x*31.)+.92*exp(-vGlow.y*29.);
-    result+=vec3(.027,.199,.204)*halo*(1.33-.57*uDay);
+    if(uWalker!=3)result+=vec3(.027,.199,.204)*halo*(1.33-.57*uDay);
     outColor=vec4(atmosphere(p,result),1.);
 }

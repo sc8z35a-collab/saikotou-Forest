@@ -50,56 +50,90 @@ void adjust(Scene kind,Instance& item,const Frame& frame,float& angle,const Isla
     }
 }
 } // namespace
-void Renderer::loadResearchFinishes(const Storage& fs){
+void Renderer::loadFinishes(const Storage& fs,const char* path,Texture& base,Texture& detailed,
+                            GLint* lookup,unsigned layers){
     // Only a single mip chain is expanded in RAM at a time. The RGB blocks
     // are uploaded without inflating texels to RGBA in the game process.
-    auto bytes=fs.read("world/labtiles.bin");
+    auto bytes=fs.read(path);
     size_t position=0;
     auto word=[&]{
-        require(bytes.size()-position>=4,"Truncated research materials");
+        require(bytes.size()-position>=4,"Truncated finish materials");
         uint32_t w=0;
         std::memcpy(&w,bytes.data()+position,4);position+=4;
         return w;
     };
-    constexpr unsigned layers=171;
-    require(word()==0x3154464cu&&word()==layers,"Invalid research material version");
+    require(word()==0x3154464cu&&word()==layers,"Invalid finish material version");
     unsigned high=word(),low=word();
-    require(high<layers&&low<layers&&high+low==layers,"Invalid research layer count");
+    require(high<layers&&low<layers&&high+low==layers,"Invalid finish layer count");
     constexpr GLenum target=GL_TEXTURE_2D_ARRAY,format=GL_COMPRESSED_RGB8_ETC2;
     auto init=[&](Texture& t,int stage,int levels,int edge,int depth){
         glActiveTexture(GL_TEXTURE0+stage);
         t.setup(target,true,true,true);
         glTexStorage3D(target,levels,format,edge,edge,depth);
     };
-    init(labBase,10,9,256,low);
-    init(labFine,11,10,512,high);
+    init(base,10,9,256,low);
+    init(detailed,11,10,512,high);
     Bytes scratch(175000);
     unsigned lo=0,hi=0;
     auto blocks=[](int side){int width=(side+3)/4;return width*width*8;};
     for(unsigned id=0;id<layers;++id){
         unsigned edge=word(),len=word(),crc=word();
-        require((edge==512||edge==256)&&len>0&&len<=bytes.size()-position,"Invalid research layer");
+        require((edge==512||edge==256)&&len>0&&len<=bytes.size()-position,"Invalid finish layer");
         bool fine=edge==512;
         unsigned index=fine?hi++:lo++;
-        require(index<(fine?high:low),"Research array overflow");
-        labIndex[id]=fine?int(index+1):-int(index+1);
+        require(index<(fine?high:low),"Finish array overflow");
+        lookup[id]=fine?int(index+1):-int(index+1);
         uLongf size=scratch.size();
         require(uncompress(scratch.data(),&size,&bytes[position],len)==Z_OK&&
-                crc32(0,scratch.data(),size)==crc,"Research layer checksum");
+                crc32(0,scratch.data(),size)==crc,"Finish layer checksum");
         position+=len;
         glActiveTexture(fine?GL_TEXTURE11:GL_TEXTURE10);
         size_t cursor=0;
         for(int level=0,side=edge;side>0;side/=2,++level){
             int n=blocks(side);
-            require(cursor+n<=size,"Short research mip chain");
+            require(cursor+n<=size,"Short finish mip chain");
             glCompressedTexSubImage3D(target,level,0,0,index,side,side,1,format,n,scratch.data()+cursor);
             cursor+=n;
         }
-        require(cursor==size,"Long research mip chain");
+        require(cursor==size,"Long finish mip chain");
     }
-    require(position==bytes.size(),"Trailing research layer data");
-    glCheck("research ETC2 arrays");
+    require(position==bytes.size(),"Trailing finish layer data");
+    glCheck(path);
     glActiveTexture(GL_TEXTURE0);
+}
+void Renderer::loadMonitors(const Storage& files){
+    constexpr int width=1280,height=720,layers=25,levels=11;
+    constexpr auto target=GL_TEXTURE_2D_ARRAY,format=GL_COMPRESSED_RGB8_ETC2;
+    auto blob=files.read("world/panels.bin");
+    size_t pos=0;
+    auto word=[&]{
+        require(pos+4<=blob.size(),"Truncated display");
+        uint32_t v=0;
+        std::memcpy(&v,blob.data()+pos,4);pos+=4;
+        return v;
+    };
+    require(word()==0x31524353,"Unrecognised screen atlas");
+    studyScreens.setup(target,true,false,true);
+    glTexStorage3D(target,levels,format,width,height,layers);
+    Bytes buffer(655360);
+    for(int i=0;i<layers;i++){
+        uint32_t len=word(),check=word();
+        require(pos+len<=blob.size(),"Invalid screen data length");
+        uLongf total=buffer.size();
+        require(uncompress(buffer.data(),&total,blob.data()+pos,len)==Z_OK&&
+                crc32(0,buffer.data(),total)==check,"Damaged monitor image");
+        pos+=len;
+        size_t index=0;
+        for(int j=0;j<levels;j++){
+            int w=max(1,width>>j),h=max(1,height>>j);
+            int n=((w+3)/4)*((h+3)/4)*8;
+            require(index+n<=total,"Short monitor mip");
+            glCompressedTexSubImage3D(target,j,0,0,i,w,h,1,format,n,buffer.data()+index);
+            index+=n;
+        }
+        require(index==total,"Oversized display layer");
+    }
+    require(pos==blob.size(),"Trailing display data");glCheck("screen array");
 }
 void Renderer::reflectFloor(const Frame& f){
     const auto& eye=f.view.eye;
@@ -236,6 +270,7 @@ void Renderer::drawResearch(const Frame& f,bool depth,bool glass){
         if(!started){
             send(shader,f,depth);
             if(!depth){
+                studyScreens.bind(5);shader.set("uPanels",5);
                 labBase.bind(10);labFine.bind(11);
                 shader.set("uLabBase",10);shader.set("uLabFine",11);
                 shader.setIntegers("uLabIndex[0]",43,labIndex.data());
@@ -269,7 +304,7 @@ void Renderer::drawResearch(const Frame& f,bool depth,bool glass){
             gpu.solid.draw(stats,visible);gpu.fine.draw(stats,near);
         }
     }
-    if(started)foam.bind(8);
+    if(started){foam.bind(8);normals.bind(5);}
 }
 void Renderer::seaFeatures(const Frame& f){
     // Distance fields at the waterline, in metres. Each turbine uses its

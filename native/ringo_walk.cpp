@@ -39,21 +39,25 @@ bool State::valid()const{
         pace>=0&&pace<2.f&&destination>=0&&destination<nWander;
 }
 
-void Walk::start(Simulation& sim){
+void Walk::start(Simulation& sim,int who){
+    actor=who;
     path.clear();pause=obstructed=0;
-    auto& s=sim.save.apple;
+    auto& s=sim.save.people[actor];
     s=State{};
-    vec2 p(39.4f,1238.2f);
+    constexpr vec2 initial[]={{39.4f,1238.2f},{88.f,1241.f},{22.1f,1223.f},{5.7f,1209.8f}};
+    constexpr int leg[]={0,12,3,2};
+    vec2 p=initial[actor];
+    s.destination=leg[actor];s.seed+=uint32_t(actor)*0xbc22944fu;
     for(int j=0;j<512;j++){
         vec2 c=p+rotate2(vec2(.52f*sqrt(float(j)),0),2.39996f*j);
         if(dry(sim,c,.53f)){p=c;break;}
     }
     s.feet=sim.world().land.point(p);
-    s.yaw=-1.03f;
+    s.yaw=actor==Apple?-1.03f:2.813f;
 }
 
 bool Walk::plan(const Simulation& sim){
-    const auto& s=sim.save.apple;
+    const auto& s=sim.save.people[actor];
     const auto& land=sim.world().land;
     Random rng(s.seed);
     vec2 here=plane(s.feet);
@@ -147,7 +151,7 @@ bool Walk::plan(const Simulation& sim){
 }
 
 void Walk::tick(Simulation& game,float dt){
-    auto& s=game.save.apple;
+    auto& s=game.save.people[actor];
     vec2 here=plane(s.feet);
     auto& land=game.world().land;
     vec3 observer=game.player()-s.feet;
@@ -182,16 +186,21 @@ void Walk::tick(Simulation& game,float dt){
         vec2 aim=path.back(),dir=safe2(aim-here);
         float angle=angleDiff(s.yaw,atan(dir.x,-dir.y));
         s.yaw=std::remainder(s.yaw+clamp(angle,-dt*2.863f,dt*2.863f),tau);
-        float step=min(distance(aim,here),dt*(1.18f+.135f*sin(game.clock*.436f))*
+        float step=min(distance(aim,here),dt*(actor==Scout?.77f:actor==Michael?1.082f:actor==Citrus?1.31f:1.18f)*
+                         (1.f+.113f*sin(game.clock*.436f+actor))*
                          ramp(1.38f,.21f,abs(angle)));
         vec2 q=here+dir*step;
         if(step>.00001f){
             bool free=dry(game,q,.315f,false);
+            for(int k=0;k<Count;k++)if(k!=actor){
+                vec2 other=plane(game.save.people[k].feet);
+                if(distance(q,other)<span[k]+span[actor]+.12f&&distance(q,other)<distance(here,other))free=false;
+            }
             if(range<.944f&&distance(q,plane(game.player()))<distance(here,plane(game.player())))free=false;
             if(free){
                 moved=distance(q,here);
                 s.feet=land.point(q);obstructed=0;
-                s.cycle=fmod(s.cycle+tau*moved/1.24f,tau);
+                s.cycle=fmod(s.cycle+tau*moved/(1.24f*stature[actor]),tau);
             }else{
                 obstructed+=dt;
                 if(obstructed>.506f){
@@ -217,6 +226,6 @@ void Walk::tick(Simulation& game,float dt){
             if(path.empty()&&distance(aim,wander[s.destination])<6.1f)next();
         }
     }else if(s.gesture>0)s.yaw=std::remainder(s.yaw+clamp(looking,-dt*2.13f,dt*2.13f),tau);
-    s.pace=approach(s.pace,moved/max(.00001f,dt),11.4f,dt);
+    s.pace=approach(s.pace,moved/(max(.00001f,dt)*stature[actor]),11.4f,dt);
 }
 } // namespace isle::ringo

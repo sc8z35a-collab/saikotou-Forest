@@ -9,7 +9,7 @@ int main(int argc,char** argv)try{
     Storage disk=localDisk(dir.string());
     Island map;map.build(disk);
     Simulation game;game.init(map,disk,false);game.restart(false);
-    auto& a=game.save.apple;
+    auto& a=game.save.people[0];
     ringo::Pose pose;
     ringo::State stand;
     stand.feet=map.land.point(strand);
@@ -40,7 +40,7 @@ int main(int argc,char** argv)try{
         vec3 from=a.feet;
         int mark=a.destination;
         game.clock+=1.f/30;
-        game.patrol.tick(game,1.f/30);
+        game.patrols[0].tick(game,1.f/30);
         if(mark!=a.destination)++stops;
         float stride=distance(from,a.feet);
         stuck=stride<.0001f?stuck+1.f/30:0;
@@ -57,8 +57,8 @@ int main(int argc,char** argv)try{
         if(j==1313){
             require(game.store(),"save");
             Simulation restored;restored.init(map,disk,true);
-            require(restored.save.apple.feet==a.feet&&restored.save.apple.cycle==a.cycle&&
-                    restored.save.apple.destination==a.destination,"wanderer persistence");
+            require(restored.save.people[0].feet==a.feet&&restored.save.people[0].cycle==a.cycle&&
+                    restored.save.people[0].destination==a.destination,"wanderer persistence");
         }
     }
     logMessage("1200 s, %.2f m, %d stops, max stationary %.1f s, area %.1f..%.1f x %.1f..%.1f, cpu %.2f s",
@@ -66,10 +66,43 @@ int main(int argc,char** argv)try{
     require(stops>=34&&stops<76&&lengthWalked>860&&longWait<10&&hi.x-lo.x>174,"tour missed");
     game.restart(false);
     game.save.position=a.feet+forward(a.yaw)*2.f;
-    game.patrol.tick(game,.01f);
+    game.patrols[0].tick(game,.01f);
     require(a.gesture>2.8f,"greeting");
-    for(int i=0;i<320;i++)game.patrol.tick(game,.01f);
+    for(int i=0;i<320;i++)game.patrols[0].tick(game,.01f);
     require(a.gesture==0&&a.cooldown>20.f,"no repetitive salute");
     logMessage("Gesture and restore passed");
+    game.restart(false);
+    vec4 yards(0.f);
+    game.save.position=map.land.point({-33,1086});
+    for(int i=0;i<ringo::Count;i++)for(bool low:{false,true}){
+        auto mesh=ringo::body(low,i);
+        require(mesh.indices.size()>3000,"incomplete character");
+        for(auto& v:mesh.vertices)require(v.tint.a<ringo::JointCount&&
+            std::isfinite(length(v.p))&&abs(length(v.n)-1.f)<.002f,"bad articulated model");
+    }
+    for(int j=0;j<28800;j++){
+        game.clock+=1.f/60;
+        for(int k=0;k<ringo::Count;k++){
+            auto& w=game.save.people[k];
+            vec3 before=w.feet;
+            game.patrols[k].tick(game,1.f/60);
+            float d=distance(before,w.feet);
+            require(w.valid()&&d<.043f,"npc state or discontinuity");
+            require(!map.blocked(plane(w.feet),w.feet.y+.016f,1.68f,.31f),"scenery clipping");
+            for(int l=0;l<k;l++)
+                require(distance(w.feet,game.save.people[l].feet)>=ringo::span[l]+ringo::span[k],"NPC overlap");
+            yards[k]+=d;
+            if(j%151==0){
+                ringo::articulate(pose,w,map,game.clock,.1f,k);
+                for(auto& mat:pose.joint)require(std::isfinite(determinant(mat))&&determinant(mat)>.061f,"bad walker pose");
+            }
+        }
+    }
+    logMessage("Four concurrent walkers, 480 seconds: %.1f, %.1f, %.1f, %.1f metres",
+               yards.x,yards.y,yards.z,yards.w);
+    require(all(greaterThan(yards,vec4(215.f))),"NPC immobilised");
+    require(game.store(),"save crowd");
+    Simulation resume;resume.init(map,disk,true);
+    for(int k=0;k<ringo::Count;k++)require(game.save.people[k].feet==resume.save.people[k].feet,"lost NPC");
     return 0;
 }catch(const std::exception& e){logMessage("Walker error: %s",e.what());return 1;}

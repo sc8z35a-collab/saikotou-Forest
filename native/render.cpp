@@ -68,15 +68,23 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     carDepth.create(files,"car.vert","depth.frag");
     appleCoat.create(files,"ringo.vert","ringo.frag");
     appleDepth.create(files,"ringo.vert","depth.frag");
-    for(int i=0;i<2;i++)appleman[i].load(ringo::body(i==1));
+    for(int k=0;k<ringo::Count;k++)for(int i=0;i<2;i++)walkers[k][i].load(ringo::body(i==1,k));
+    {
+        auto people=files.image("world/michael.webp");
+        traveller.load(people.w,people.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,people.rgba.data(),true,false,true);
+    }
     finishCoat.create(files,"mesh.vert","vessel.frag");
     laboratory.create(files,"research.vert","research.frag");
     labDepth.create(files,"research.vert","depth.frag");
     if(map.station){
         facility.resize(map.station->kits.size());
-        loadResearchFinishes(files);
+        loadMonitors(files);
+        loadFinishes(files,"world/labtiles.bin",labBase,labFine,labIndex.data(),171);
     }
     {
+        loadFinishes(files,"world/finishes.bin",modernBase,modernFine,modernIndex.data(),81);
+        Image names=files.image("world/quay.webp");
+        dockLetters.load(names.w,names.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,names.rgba.data(),true,false,true);
         auto img=files.image("world/plates.webp");
         require(img.w==2048&&img.h==800,"Invalid research sign atlas");
         plates.load(img.w,img.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,img.rgba.data(),true,false,true);
@@ -210,10 +218,13 @@ void Renderer::destroy(){
     for(auto& h:homes)h.destroy();
     for(auto& h:ruins)h.destroy();
     for(auto& h:vessels)h.destroy();
-    appleCoat.destroy();appleDepth.destroy();for(auto& b:appleman)b.destroy();
+    appleCoat.destroy();appleDepth.destroy();traveller.destroy();
+    for(auto& actor:walkers)for(auto& b:actor)b.destroy();
+    modernBase.destroy();modernFine.destroy();dockLetters.destroy();
     finishCoat.destroy();maritimeProbe.destroy();residentialProbe.destroy();
     for(auto& batch:facility)batch.destroy();
     facility.clear();
+    studyScreens.destroy();
     laboratory.destroy();labDepth.destroy();plates.destroy();labBase.destroy();labFine.destroy();
     for(auto& tex:visibility)tex.destroy();
     patch.destroy();ocean.destroy();pond.destroy();
@@ -383,17 +394,26 @@ void Renderer::drawWorld(const Frame& f,bool depth,bool alpha){
     for(int l=0;l<levels;l++)for(int t=0;t<FormCount;++t)
         if(!draws[l][t].empty())part(objects[l][t]).draw(stats,draws[l][t]);
 }
-void Renderer::drawApple(const Frame& f,bool depth){
-    auto& pose=f.apple;
-    if(!pose.visible)return;
+void Renderer::drawWalkers(const Frame& f,bool depth){
     Frustum fr(depth?shadowVP:f.view.vp);
-    float range=distance(pose.center,f.view.eye);
-    if(range>96.f||!fr.visible(pose.center,1.22f))return;
     Program& p=depth?appleDepth:appleCoat;
-    send(p,f,depth);
-    if(!depth){probe.bind(15);p.set("uOrchard",15);}
-    p.matrices("uJoints[0]",ringo::JointCount,pose.joint.data());
-    appleman[range>(quality==0?6.5f:13.f)].draw(stats);
+    bool ready=false;
+    for(int k=0;k<ringo::Count;k++){
+        auto& pose=f.people[k];if(!pose.visible)continue;
+        float range=distance(pose.center,f.view.eye);
+        if(range>96.f||!fr.visible(pose.center,1.26f))continue;
+        if(!ready){
+            send(p,f,depth);
+            if(!depth){
+                probe.bind(15);p.set("uOrchard",15);
+                traveller.bind(12);p.set("uCanvas",12);
+            }
+            ready=true;
+        }
+        p.matrices("uJoints[0]",ringo::JointCount,pose.joint.data());
+        if(!depth)p.set("uWalker",k);
+        walkers[k][range>(quality==0?6.5f:13.f)*ringo::stature[k]].draw(stats);
+    }
 }
 void Renderer::drawVessels(const Frame& f,bool depth,bool glass){
     Frustum fr(depth?shadowVP:f.view.vp);
@@ -409,7 +429,13 @@ void Renderer::drawVessels(const Frame& f,bool depth,bool glass){
         if(d>(id?(f.aerial?670.f:293.f):(f.aerial?1730.f:675.f))||!fr.visible(center,v.radius()))continue;
         if(!started){
             send(p,f,depth);
-            if(!depth){maritimeProbe.bind(15);p.set("uProbe",15);}
+            if(!depth){
+                maritimeProbe.bind(15);p.set("uProbe",15);
+                modernBase.bind(10);modernFine.bind(11);
+                p.set("uFinishBase",10);p.set("uFinishFine",11);
+                p.setIntegers("uFinishIndex[0]",21,modernIndex.data());
+                dockLetters.bind(12);p.set("uPier",12);
+            }
             started=true;
         }
         if(!depth){
@@ -562,7 +588,7 @@ void Renderer::render(const Frame& f){
     glClear(GL_DEPTH_BUFFER_BIT);
     glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(1.25f,1.8f);
     if(!buried&&(!f.aerial||v.eye.y<190.f)){
-        collect(f,true);drawWorld(f,true,false);drawCars(f,true,false);drawApple(f,true);drawVessels(f,true,false);drawResearch(f,true,false);drawWorld(f,true,true);
+        collect(f,true);drawWorld(f,true,false);drawCars(f,true,false);drawWalkers(f,true);drawVessels(f,true,false);drawResearch(f,true,false);drawWorld(f,true,true);
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
     reflection=vec4(0);
@@ -609,7 +635,7 @@ void Renderer::render(const Frame& f){
     terrain.set("uSprigs",litter);
     for(auto& d:ground)patch.draw(stats,d);
     collect(f,false);
-    drawWorld(f,false,false);drawCars(f,false,false);drawApple(f,false);drawVessels(f,false,false);drawResearch(f,false,false);drawWorld(f,false,true);
+    drawWorld(f,false,false);drawCars(f,false,false);drawWalkers(f,false);drawVessels(f,false,false);drawResearch(f,false,false);drawWorld(f,false,true);
     glDepthFunc(GL_LEQUAL);
     send(sky,f);
     sky.set("uFront",v.front);sky.set("uRight",v.right*(t*v.aspect));sky.set("uTop",v.top*t);flat();

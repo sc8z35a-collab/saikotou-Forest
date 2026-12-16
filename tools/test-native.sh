@@ -70,6 +70,7 @@ test)
     python3 tools/check_materials.py
     python3 tools/research_materials.py verify
     python3 tools/modern_materials.py verify
+    python3 tools/monitor_pack.py
     linktest gameplay
     "$build/gameplay" "$out"
     linktest capture

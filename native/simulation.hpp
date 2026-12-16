@@ -30,7 +30,7 @@ struct Expedition {
     std::array<Parking,cars.size()> motors=parking;
     int seat=-1;
     lab::LiftState lift;
-    ringo::State apple;
+    std::array<ringo::State,ringo::Count> people{};
 };
 struct Finger{
     int id=-1;
@@ -43,7 +43,7 @@ struct Simulation {
     const Island& world()const{return *island;}
     Storage disk;
     Expedition save;
-    ringo::Walk patrol;
+    std::array<ringo::Walk,ringo::Count> patrols;
     Actor actor;
     Model person,details;
     Model fireProto,shelterProto;

@@ -3,8 +3,22 @@ in vec3 vP,vN,vTex,vTint;
 in float vDist;
 out vec4 outColor;
 uniform vec4 uHull;
-uniform sampler2D uProbe;
+uniform sampler2D uProbe,uWaves;
 uniform sampler2DArray uTiles;
+uniform sampler2DArray uFinishBase,uFinishFine;
+uniform sampler2D uPier;
+uniform ivec4 uFinishIndex[21];
+vec3 finishSample(int id,vec2 uv){
+    int k=clamp(id,0,80);
+    int layer=uFinishIndex[k>>2][k&3];
+    vec2 dx=dFdx(uv),dy=dFdy(uv);
+    // Alternate reversed copies at the boundary of a scanned panel.
+    // Keep the true footprint for mip selection at every reflection seam.
+    vec2 flip=mod(floor(uv),2.);
+    vec2 q=.009+.982*mix(fract(uv),1.-fract(uv),flip);
+    if(layer>0)return textureGrad(uFinishFine,vec3(q,float(layer-1)),dx,dy).rgb;
+    return textureGrad(uFinishBase,vec3(q,float(-layer-1)),dx,dy).rgb;
+}
 vec3 reflections(vec3 dir,float blur){
     vec2 p=vec2(atan(dir.z,dir.x)/TAU+.5,.5-asin(clamp(dir.y,-1.,1.))/3.14159265);
     if(uHull.w<4.)p.y=(uHull.w+clamp(p.y,.012,.988))*.25;
@@ -61,6 +75,26 @@ void main(){
         else if(uHull.w==0.&&p.y>9.15)weight*=.37;
         else if(uHull.w==0.&&p.y>3.7&&fract((p.y-3.65)/2.81)<.33)weight*=.62;
         outColor=vec4(atmosphere(vP,tint),clamp(weight,.081,.969));return;
+    }
+    if(mat==117){
+        vec2 uv=p.xz;
+        vec3 a=texture(uWaves,uv*.151+vec2(.016,.021)*uNow).rgb;
+        vec3 b=texture(uWaves,uv.yx*.281-vec2(.013,.038)*uNow).rgb;
+        vec2 slope=(a.xy+b.yx-1.)*.204;
+        n=normalize(n+vec3(slope.x,0.,slope.y));
+        vec3 rr=reflect(-view,n);
+        float fr=pow(1.-sat(dot(n,view)),3.09);
+        float spark=pow(sat(dot(rr,uSun)),360.)*uDay;
+        vec3 col=reflections(rr,.577)*(.52+.58*fr)+c*(.49+.073*a.b)*(.36+.64*uDay);
+        col+=vec3(1.41,1.29,1.12)*spark;
+        outColor=vec4(atmosphere(vP,col),clamp(.37+.63*fr+.53*spark,.24,.94));return;
+    }
+    if(mat==118){
+        vec2 q=vTex.xy;
+        float flame=texture(uNoise,q*.53-vec2(0.,-.61)*uNow).g;
+        float h=smoothstep(.56,1.,q.y+.42*flame);
+        vec3 ember=vec3(1.63,.69,.14)*h+vec3(.92,.64,.28)*pow(h,4.);
+        outColor=vec4(atmosphere(vP,c*.25+ember),1.);return;
     }
     if(mat==15){
         vec2 uv=vTex.xy;
@@ -159,6 +193,48 @@ void main(){
         float m=1.-smoothstep(.13,.68,fwidth(q.y));
         c*=mix(.709,.27+.73*smoothstep(.28,.403,length(fract(q)-.5)),m);
         mirror=.099;gloss=.254;
+    }
+    else if(mat>=34&&mat<=114){
+        int id=mat-34,group=id/9,part=id%9;
+        vec2 repeats=vec2(.47);
+        if(group==0)repeats=vec2(.591,.387);
+        if(group==1)repeats=vec2(.469,.48);
+        if(group==2||group==3||group==8)repeats=vec2(.91,.76);
+        if(group==4)repeats=part==1||part==0||part==3?vec2(1.41):vec2(.877);
+        if(group==5)repeats=vec2(.542);
+        if(group==6)repeats=vec2(.443);
+        if(group==7)repeats=vec2(1.);
+        vec2 q=group==7?vTex.xy:uv*repeats;
+        vec3 raw=finishSample(id,q);
+        c*=raw*(group==7?1.28:1.055);
+        if(group==1||group==6){
+            c*=.96+.071*noise.r;
+            if(group==1&&part==0)c*=1.063;
+        }
+        float relief=dot(raw,vec3(.27,.62,.11));
+        vec3 px=dFdx(vP),py=dFdy(vP);
+        vec3 sx=cross(py,n),sy=cross(n,px);
+        float det=dot(px,sx);
+        vec3 grad=sign(det)*(sx*dFdx(relief)+sy*dFdy(relief))/max(abs(det),1.e-8);
+        float bump=group==6?.016:group==0?.0048:group==1?.0051:group==4?.0042:.00146;
+        grad*=bump*(1.-smoothstep(9.,28.,vDist));
+        n=normalize(n-grad*min(1.,.44/max(.00001,length(grad))));
+        r=reflect(-view,n);
+        bool metal=group==3||group==8||(group==2&&part<3);
+        mirror=metal?.22:group==7?.214:group==4?.117:group==5?.056:group==0?.046:.014;
+        gloss=metal?.66:group==7?.797:group==5?.46:group==1?.139:.23;
+        if(group==4&&part<7){
+            float caustic=texture(uNoise,uv*.427+vec2(.037,-.052)*uNow).g;
+            float b=texture(uNoise,uv.yx*.529+vec2(.019,.062)*uNow).r;
+            c*=.89+.74*pow(sat(1.-abs(caustic-b)*2.),12.);
+        }
+    }else if(mat==115||mat==116){
+        vec2 q=clamp(vTex.xy,.003,.997);
+        q.y=mat==115?q.y*.2:.2+.8*q.y;
+        c*=texture(uPier,q,-.49).rgb;
+        c*=.916+.131*noise.g;
+        if(mat==115)c*=.82+.301*finishSample(7,uv*vec2(.371,.911)).r;
+        mirror=.017;gloss=.17;
     }
     float nearSurface=smoothstep(.0,.363,p.y);
     ao*=.49+.51*nearSurface;

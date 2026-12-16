@@ -12,9 +12,16 @@ using Profile=std::initializer_list<Band>;
 struct Sculpt {
     Batch all,b;
     bool near;
+    bool orange=false;
     explicit Sculpt(bool full):near(full){}
     void put(int part){
-        for(auto& v:b.vertices)v.tint.a=uint8_t(part);
+        for(auto& v:b.vertices){
+            v.tint.a=uint8_t(part);
+            if(orange&&int(v.uv.z)==Candy){
+                float m=min(1.15f,v.tint.r/109.f);
+                v.tint=u8vec4(vec3(160.f,76.f,11.f)*m,v.tint.a);
+            }
+        }
         // Nominal 455 mm shoulder-centre span, with thin curved
         // pauldrons. Preserve the machined bearing circles on the sides.
         if(part!=Head&&part!=Leaf){
@@ -102,6 +109,9 @@ struct Sculpt {
     }
     void head();
     void torso();
+    void mandarinHead();
+    void fairing();
+    void scout();
     void lower(int i);
     void arm(int i);
 };
@@ -231,6 +241,7 @@ void Sculpt::torso(){
         if(near)for(int j=0;j<7;j++)
             b.box({s*(.096f+.0094f*j),.185f,-.097f},{.004f,.033f,.009f},Alloy,steel);
         b.ellipsoid({s*.132f,.198f,.003f},{.05f,.026f,.104f},Candy,ruby,near?24:10,near?10:5,0,.02f,s*.124f);
+        if(orange)continue;
         // Two broad curved chest shells and the dark channel between them.
         plate({{s*.0007f,.155f,-.148f},{s*.051f,.158f,-.139f},{s*.079f,.182f,-.111f},
                {s*.155f,.172f,-.107f},{s*.201f,.141f,-.082f},{s*.214f,.092f,-.097f},
@@ -254,6 +265,7 @@ void Sculpt::torso(){
         b.beam(mix(root,tip,.27f),tip,.068f,.019f,Candy,red);
         bolt({s*.116f,.146f,.155f},Z,.0049f);
     }
+    if(orange){fairing();return;}
     plate({{-.061f,.103f,-.149f},{.061f,.103f,-.149f},{.039f,.029f,-.144f},
            {-.039f,.029f,-.144f}},.056f,.007f,Graphite,black);
     for(int j=0;j<3;j++){
@@ -300,6 +312,12 @@ void Sculpt::lower(int i){
     }
     b.box({0,-.218f,.067f},{.075f,.151f,.022f},Graphite,dark);
     if(near)for(int j=0;j<8;j++)b.box({0,-.154f-j*.017f,.079f},{.064f,.009f,.009f},Alloy,steel);
+    if(orange){
+        plate({{-.053f,-.179f,-.09f},{0,-.094f,-.105f},{.053f,-.176f,-.09f},
+               {.04f,-.27f,-.079f},{-.033f,-.263f,-.084f}},.026f,.005f,Candy,red);
+        cylinder({-s*.052f,-.074f,.02f},{-s*.064f,-.233f,0},.023f,dark,Graphite);
+        for(int j=0;j<4;j++)b.box({0,-.233f-.008f*j,-.092f},{.047f,.003f,.004f},Graphite,black);
+    }
     put(RightLeg+i);
 
     axle({0,0,0},s,.065f,.058f);
@@ -319,6 +337,14 @@ void Sculpt::lower(int i){
     }
     b.box({0,-.231f,.085f},{.044f,.037f,.018f},Alloy,steel);
     if(near)for(int k=0;k<3;k++)b.box({0,-.219f-.01f*k,.096f},{.032f,.005f,.006f},Carbon,black);
+    if(orange){
+        plate({{-.05f,-.03f,-.076f},{0,.067f,-.079f},{.05f,-.03f,-.076f},
+               {.031f,-.121f,-.096f},{-.031f,-.121f,-.096f}},.04f,.007f,Candy,red);
+        b.box({0,-.151f,-.084f},{.041f,.043f,.012f},Carbon,black);
+        for(int k=0;k<4;k++)b.box({0,-.132f-.01f*k,-.092f},{.036f,.005f,.005f},Alloy,steel);
+        b.box({0,-.265f,-.079f},{.028f,.101f,.011f},Graphite,dark);
+        cylinder({0,-.232f,-.087f},{0,-.304f,-.087f},.006f,chrome);
+    }
     put(RightShin+i);
 
     axle({0,0,0},s,.041f,.038f);
@@ -361,6 +387,16 @@ void Sculpt::arm(int i){
         cylinder({s*.029f,-.201f,t*.029f},{s*.028f,-.226f,t*.023f},.0089f,copper,Brass);
         bolt({s*.045f,-.161f,t*.031f},s*X,.004f);
     }
+    if(orange){
+        b.ellipsoid({s*.017f,.017f,.007f},{.09f,.071f,.098f},Candy,red,near?26:9,near?14:6);
+        plate({{s*.005f,.077f,-.038f},{s*.051f,.069f,-.064f},{s*.103f,.009f,-.052f},
+                {s*.149f,-.071f,-.028f},{s*.14f,-.101f,-.039f},{s*.052f,-.05f,-.083f}},
+                .097f,.005f,Candy,red);
+        cylinder({s*.044f,-.034f,-.078f},{s*.044f,-.034f,-.112f},.043f,dark,Graphite);
+        cylinder({s*.044f,-.034f,-.111f},{s*.044f,-.034f,-.117f},.034f,steel);
+        cylinder({s*.044f,-.034f,-.117f},{s*.044f,-.034f,-.119f},.027f,black);
+        bolt({s*.044f,-.034f,-.119f},-Z,.021f,steel);
+    }
     put(RightArm+i);
     axle({0,0,0},s,.042f,.042f);
     cylinder({0,-.014f,0},{0,-.248f,0},.032f,dark,Graphite);
@@ -373,6 +409,10 @@ void Sculpt::arm(int i){
         cylinder({t*.018f,-.038f,.048f},{t*.018f,-.086f,.044f},.009f,copper,Brass);
         bolt({t*.031f,-.095f,-.067f},-Z,.0031f);
         pipe({{t*.031f,-.102f,-.063f},{t*.029f,-.153f,-.055f},{t*.027f,-.214f,-.041f}},.0011f,oxide);
+    }
+    if(orange){
+        b.box({0,-.144f,-.063f},{.061f,.152f,.016f},Graphite,dark);
+        for(float a:{-1.f,1.f})cylinder({a*.015f,-.111f,-.074f},{a*.015f,-.208f,-.069f},.0068f,chrome);
     }
     put(RightSleeve+i);
     b.box({0,-.045f,0},{.042f,.085f,.074f},Graphite,dark);
@@ -397,9 +437,12 @@ void Sculpt::arm(int i){
 }
 } // namespace
 
-Batch body(bool distant){
+Batch body(bool distant,int who){
+    if(who==Michael)return explorer(distant);
     Sculpt body(!distant);
-    body.head();
+    if(who==Scout){body.scout();return std::move(body.all);}
+    body.orange=who==Citrus;
+    if(body.orange)body.mandarinHead();else body.head();
     body.torso();
     for(int i=0;i<2;i++){
         body.lower(i);
@@ -407,4 +450,146 @@ Batch body(bool distant){
     }
     return std::move(body.all);
 }
+} // namespace isle::ringo
+
+namespace isle::ringo {
+namespace {
+void Sculpt::mandarinHead(){
+    b.ellipsoid({0,.007f,.004f},{.084f,.113f,.097f},Graphite,black,near?24:11,near?15:8);
+    shell({{-.034f,.065f,.088f},{-.011f,.083f,.101f},{.021f,.09f,.103f},
+           {.076f,.075f,.086f},{.108f,.049f,.057f},{.114f,.012f,.012f}},Candy,red,.72f);
+    plate({{-.081f,.001f,-.061f},{-.032f,-.017f,-.109f},{0,-.033f,-.113f},
+           {.032f,-.017f,-.109f},{.081f,.001f,-.061f},{.057f,-.071f,-.081f},
+           {.012f,-.117f,-.079f},{-.012f,-.117f,-.079f},{-.057f,-.071f,-.081f}},
+           .069f,.005f,Alloy,steel);
+    plate({{-.023f,-.092f,-.084f},{.023f,-.092f,-.084f},{.017f,-.126f,-.071f},
+           {-.017f,-.126f,-.071f}},.048f,.004f,Graphite,dark);
+    for(float s:{-1.f,1.f}){
+        axle({s*.079f,.007f,.002f},s,.013f,.044f);
+        b.rod({s*.096f,.024f,.019f},{s*.113f,.147f,.047f},.012f,.003f,Candy,red,8,true);
+        plate({{s*.057f,-.029f,-.089f},{s*.092f,-.004f,-.057f},{s*.082f,-.073f,-.045f},
+               {s*.044f,-.096f,-.059f}},.06f,.004f,Candy,ruby);
+        plate({{s*.004f,-.018f,-.116f},{s*.081f,.008f,-.084f},{s*.068f,-.024f,-.091f},
+               {s*.019f,-.04f,-.114f}},.014f,.002f,Graphite,black);
+        plate({{s*.012f,-.021f,-.119f},{s*.074f,.004f,-.093f},{s*.062f,-.019f,-.103f},
+               {s*.024f,-.031f,-.117f}},.007f,.001f,Led,cyan);
+        b.box({s*.082f,-.048f,-.071f},{.012f,.033f,.014f},Graphite,black);
+        pipe({{s*.047f,.023f,-.099f},{s*.047f,.079f,-.066f},{s*.047f,.102f,-.018f},
+              {s*.047f,.102f,.017f},{s*.047f,.075f,.069f}},.0019f,oxide);
+        bolt({s*.077f,.054f,-.061f},-Z,.0031f);
+    }
+    plate({{-.023f,.128f,-.05f},{.023f,.128f,-.05f},{.03f,.073f,-.093f},
+           {.016f,-.017f,-.115f},{0,-.026f,-.118f},{-.016f,-.017f,-.115f},
+           {-.03f,.073f,-.093f}},.073f,.004f,Candy,red);
+    b.box({0,.116f,.026f},{.046f,.025f,.113f},Candy,ruby);
+    b.box({0,.073f,-.1f},{.041f,.032f,.011f},Carbon,black);
+    if(near)for(int i=0;i<5;i++)b.box({0,.061f+i*.0057f,-.107f},{.034f,.003f,.005f},Graphite,steel*.59f);
+    b.box({0,.024f,.098f},{.073f,.099f,.019f},Candy,ruby);
+    put(Head);
+}
+void Sculpt::fairing(){
+    // Split orange breastplate and full-height dorsal blades.
+    plate({{-.103f,.141f,-.122f},{.103f,.141f,-.122f},{.069f,-.04f,-.136f},
+           {0,-.064f,-.143f},{-.069f,-.04f,-.136f}},.069f,.008f,Candy,red);
+    plate({{-.063f,.213f,-.083f},{.063f,.213f,-.083f},{.039f,.104f,-.145f},
+           {-.039f,.104f,-.145f}},.036f,.006f,Alloy,chrome);
+    for(float s:{-1.f,1.f}){
+        plate({{s*.06f,.161f,-.124f},{s*.125f,.213f,-.117f},{s*.198f,.213f,-.072f},
+               {s*.227f,.105f,-.089f},{s*.191f,.052f,-.119f},{s*.092f,.004f,-.154f},
+               {s*.044f,.071f,-.147f}},.074f,.009f,Candy,red);
+        plate({{s*.059f,.135f,-.147f},{s*.194f,.18f,-.112f},{s*.202f,.144f,-.111f},
+               {s*.073f,.092f,-.164f}},.017f,.004f,Graphite,black);
+        if(near)for(int j=0;j<11;j++){
+            vec3 a(s*(.082f+j*.0099f),.101f+.0043f*j,-.166f+.0037f*j);
+            b.beam(a,a+vec3(-s*.005f,.029f,.007f),.003f,.004f,Alloy,steel);
+        }
+        b.beam({s*.093f,.008f,-.16f},{s*.197f,.058f,-.123f},.039f,.019f,Carbon,black);
+        cylinder({s*.161f,.041f,-.13f},{s*.161f,.041f,-.153f},.021f,steel);
+        cylinder({s*.161f,.041f,-.153f},{s*.161f,.041f,-.156f},.015f,dark);
+        bolt({s*.169f,.183f,-.119f},-Z,.004f,steel);
+        b.box({s*.118f,.066f,.129f},{.069f,.204f,.065f},Candy,red);
+        cylinder({s*.112f,.093f,.118f},{s*.112f,.093f,.167f},.042f,dark,Graphite);
+        cylinder({s*.112f,.093f,.167f},{s*.112f,.093f,.178f},.032f,steel);
+        cylinder({s*.112f,.093f,.178f},{s*.112f,.093f,.18f},.028f,black,Carbon);
+        if(near)for(int j=0;j<8;j++)b.box({s*.118f,.017f+j*.008f,.17f},{.05f,.004f,.008f},Graphite,dark);
+    }
+    b.box({0,.082f,.128f},{.123f,.204f,.068f},Graphite,dark);
+    b.box({0,.123f,.166f},{.091f,.113f,.023f},Candy,ruby);
+    put(Chest);
+    for(int j=0;j<2;j++){
+        float s=j?-1.f:1.f;
+        cylinder(-up*.044f,up*.078f,.026f,chrome);
+        plate({{-s*.043f,.019f,-.042f},{s*.041f,.017f,-.035f},{s*.063f,.281f,-.011f},
+               {s*.048f,.289f,.001f},{-s*.021f,.154f,-.029f}},.054f,.006f,Candy,red);
+        b.beam({s*.027f,.151f,-.026f},{s*.052f,.271f,-.01f},.016f,.021f,Graphite,dark);
+        b.beam({s*.048f,.039f,-.007f},{s*.066f,.252f,.015f},.007f,.003f,Graphite,dark);
+        if(near)for(int k=0;k<4;k++)
+            b.beam({-s*.022f,.05f+k*.022f,-.04f},{s*.038f,.041f+k*.022f,-.04f},.007f,.002f,Graphite,dark);
+        put(RightVane+j);
+    }
+}
+void Sculpt::scout(){
+    const vec3 enamel(.133f,.279f,.469f),titanium(.588f,.579f,.553f),alloy(.781f,.727f,.665f);
+    shell({{-.127f,.035f,.039f},{-.084f,.075f,.078f},{.118f,.075f,.081f},
+           {.14f,.061f,.067f},{.143f,.008f,.008f}},Alloy,alloy,.69f);
+    shell({{-.089f,.073f,.078f},{-.076f,.077f,.082f},{.112f,.077f,.082f},
+           {.12f,.073f,.081f}},Candy,enamel,.706f,-1.099f,1.099f);
+    b.box({0,.015f,-.083f},{.031f,.209f,.006f},Alloy,alloy);
+    for(float s:{-1.f,1.f}){
+        plate({{s*.019f,-.003f,-.086f},{s*.057f,.022f,-.063f},{s*.054f,-.002f,-.073f},
+               {s*.019f,-.019f,-.087f}},.017f,.001f,Led,{.841f,1.1f,1.36f});
+        cylinder({s*.072f,-.048f,0},{s*.072f,.099f,0},.008f,titanium);
+        bolt({s*.078f,.097f,0},s*X,.006f);
+    }
+    cylinder(up*.127f,up*.164f,.045f,titanium);
+    put(Head);
+    cylinder({0,-.037f,0},{0,.09f,0},.081f,dark);
+    cylinder(-X*.119f,X*.119f,.067f,titanium);
+    b.box({0,-.024f,-.055f},{.102f,.114f,.071f},Candy,enamel);
+    put(Hip);
+    cylinder(-up*.265f,up*.236f,.051f,titanium);
+    for(int i=0;i<9;i++){
+        float y=-.251f+i*.026f;
+        cylinder(up*y,up*(y+.02f),.068f,i%3?steel:dark);
+    }
+    b.ellipsoid({0,.078f,0},{.139f,.145f,.124f},Candy,enamel,near?24:10,near?12:6);
+    cylinder(-X*.222f+up*.117f,X*.222f+up*.117f,.075f,titanium);
+    for(float s:{-1.f,1.f}){
+        for(int i=0;i<5;i++){
+            vec3 a=up*.117f+X*s*(.106f+i*.021f);
+            cylinder(a,a+X*(s*.013f),.087f,i%2?dark:alloy);
+        }
+    }
+    plate({{-.111f,.14f,-.094f},{.111f,.14f,-.094f},{.088f,.046f,-.127f},
+           {-.082f,.044f,-.124f}},.025f,.007f,Alloy,alloy);
+    cylinder({0,.084f,-.081f},{0,.084f,-.135f},.038f,dark);
+    put(Chest);
+    for(int i=0;i<2;i++){
+        float s=i?-1.f:1.f;
+        for(int limb=0;limb<4;limb++){
+            int joint[]={RightArm,RightSleeve,RightLeg,RightShin};
+            float length[]={.27f,.256f,.402f,.382f};
+            float span=length[limb],r=limb<2?.039f:.054f;
+            axle({0,0,0},s,r,r*1.25f);
+            cylinder(-up*r*.27f,-up*span,r*.74f,alloy);
+            shell({{-.84f*span,r*.82f,r*.903f},{-.771f*span,r*.84f,r},
+                   {-.19f*span,r*1.051f,r*1.18f},{-.145f*span,r,r}},Candy,enamel,.56f,-pi,pi,16);
+            cylinder({0,-span*.827f,0},{0,-span*.878f,0},r*.879f,titanium);
+            b.box({0,-span*.457f,r},{r*.58f,.377f*span,.011f},Graphite,black);
+            if(near)for(int k=0;k<3;k++)bolt({r*s,-span*(.197f+.277f*k),0},s*X,.0051f);
+            put(joint[limb]+i);
+        }
+        b.box({0,-.046f,0},{.056f,.097f,.087f},Candy,enamel);
+        for(int j=0;j<3;j++){
+            vec3 a(0,-.086f,(j-1)*.037f);
+            pipe({a,a-up*.056f-X*(.017f*s),a-up*.086f-X*(.054f*s)},.011f,alloy,Alloy);
+        }
+        put(RightHand+i);
+        cylinder({0,.026f,0},{0,-.062f,0},.044f,dark);
+        b.box({0,-.066f,-.031f},{.111f,.043f,.2f},Candy,enamel);
+        for(float d:{-1.f,1.f})b.box({d*.031f,-.065f,-.133f},{.053f,.044f,.087f},Alloy,alloy);
+        put(RightFoot+i);
+    }
+}
+} // namespace
 } // namespace isle::ringo

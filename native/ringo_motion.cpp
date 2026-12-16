@@ -21,13 +21,14 @@ vec3 solve(vec3 a,vec3 d,float upper,float lower,vec3 pole){
 }
 }
 
-void articulate(Pose& pose,const State& s,const Island& island,float time,float wind){
+void articulate(Pose& pose,const State& s,const Island& island,float time,float wind,int who){
+    float scale=stature[who];
     auto fit=[&](int part,vec3 p,mat3 r){
-        mat4 m(r);m[3]=vec4(p,1);
+        mat4 m(r*scale);m[3]=vec4(s.feet+(p-s.feet)*scale,1);
         pose.joint[part]=m;
     };
     float stride=ramp(.011f,1.13f,s.pace);
-    float wave=s.gesture>0?ramp(0,.62f,s.gesture)*ramp(2.83f,2.19f,s.gesture):0;
+    float wave=who!=Scout&&s.gesture>0?ramp(0,.62f,s.gesture)*ramp(2.83f,2.19f,s.gesture):0;
     float t=s.cycle,idle=sin(time*1.923f);
     mat3 base=yaw(s.yaw);
     // A 1.24 m stride. During stance the ankle moves backwards in local
@@ -42,18 +43,20 @@ void articulate(Pose& pose,const State& s,const Island& island,float time,float 
         vec3 offset=vec3(sign*(.124f-.022f*stride),.088f+height,
                           stride*(back-.5f)*.62f+.016f);
         vec3 pos=s.feet+base*offset;
-        float level=clamp(island.land.at(plane(pos))-s.feet.y,-.196f,.196f);
-        normal[i]=island.land.normal(plane(pos));
+        vec2 foot=plane(s.feet+base*offset*scale);
+        float level=clamp((island.land.at(foot)-s.feet.y)/scale,-.196f,.196f);
+        normal[i]=island.land.normal(foot);
         feet[i]=pos+up*level;
         ground=min(ground,level);
     }
     float sway=.029f*stride*sin(t);
-    vec3 hip=s.feet+base*vec3(sway,.84f+ground-.035f*stride*square(cos(t)),0);
+    float crouch=who==Scout?.126f+.20f*(1.f-stride)*(.5f+.5f*cos(time*1.32f)):0;
+    vec3 hip=s.feet+base*vec3(sway,.84f+ground-.035f*stride*square(cos(t))-crouch,.13f*crouch);
     mat3 belt=base*yaw(stride*.106f*cos(t))*roll(.043f*stride*sin(t));
     fit(Hip,hip,belt);
     vec3 chest=hip+belt*vec3(0,.333f,-.009f);
     mat3 ribs=base*yaw(-.149f*stride*cos(t)+.126f*s.turn-.092f*wave)*
-              pitch(-.027f-.054f*stride+.007f*idle)*roll(-.04f*stride*sin(t));
+              pitch(-.027f-.054f*stride+.007f*idle-.83f*crouch)*roll(-.04f*stride*sin(t));
     fit(Chest,chest,ribs);
     vec3 skull=chest+ribs*vec3(0,.352f,-.007f);
     mat3 helmet=base*yaw(.737f*s.turn+.067f*sin(.881f*time))*pitch(-.021f+.015f*idle+.022f*stride*cos(t*2)-.067f*wave);
@@ -94,7 +97,7 @@ void articulate(Pose& pose,const State& s,const Island& island,float time,float 
         fit(RightVane+i,chest+ribs*vec3(sign*.112f,.194f,.095f),
             ribs*roll(-sign*(.421f+.029f*idle+.137f*wave))*pitch(.569f+.028f*stride*sin(t)));
     }
-    pose.center=hip;
+    pose.center=s.feet+(hip-s.feet)*scale;
     pose.visible=true;
 }
 } // namespace isle::ringo

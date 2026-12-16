@@ -2,6 +2,11 @@
 #include "marine.hpp"
 namespace isle::yard {
 inline constexpr int Photovoltaic=26,Enamel=27,Plaster=28,Sapele=29,Perforated=30,Concrete=31,Planking=32,Walnut=33;
+// Direct architectural finish references. Each sheet is divided into
+// nine isolated materials in reading order with its own mip pyramid.
+inline constexpr int finish(int sheet,int tile){return 34+9*sheet+tile;}
+inline constexpr int PierSign=115,Departures=116,PoolWater=117,Incandescent=118;
+inline constexpr vec3 white(1.f);
 inline constexpr vec3 pine(.879f,.721f,.511f),graf(.112f,.118f,.126f),latte(.766f,.636f,.482f),
     flax(.819f,.792f,.738f),coal(.043f,.05f,.058f),snow(.97f,.97f,.95f),cognac(.494f,.23f,.123f),
     ceramic(.876f,.862f,.813f),sage(.369f,.524f,.412f),plum(.302f,.149f,.184f),

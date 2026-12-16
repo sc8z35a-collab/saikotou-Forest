@@ -4,6 +4,9 @@
 namespace isle {
 struct Simulation;
 namespace ringo {
+enum Character { Apple, Citrus, Scout, Michael, Count };
+inline constexpr float stature[]={1.f,1.147f,.434f,1.088f};
+inline constexpr float span[]={.238f,.269f,.116f,.268f};
 // Each joint carries rigid armour in its own coordinates. The apple stem
 // and blade of the leaf are separate joints, pivoting on the petiole.
 enum Joint { Hip, Chest, Head, Leaf, RightLeg, LeftLeg, RightShin, LeftShin,
@@ -24,11 +27,13 @@ struct State {
 struct Walk {
     vector<vec2> path;
     float pause=0,obstructed=0;
+    int actor=Apple;
     bool plan(const Simulation& sim);
-    void start(Simulation& sim);
+    void start(Simulation& sim,int who=Apple);
     void tick(Simulation& sim,float dt);
 };
-Batch body(bool distant);
-void articulate(Pose& pose,const State& state,const Island& island,float time,float wind);
+Batch body(bool distant,int who=Apple);
+Batch explorer(bool distant);
+void articulate(Pose& pose,const State& state,const Island& island,float time,float wind,int who=Apple);
 } // namespace ringo
 } // namespace isle

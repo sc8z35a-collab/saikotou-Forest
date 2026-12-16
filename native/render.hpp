@@ -21,7 +21,7 @@ struct Frame{
     std::array<CarPose,cars.size()> vehicles{};
     vec3 player{0,-100,0};
     vec4 fire{0,-100,0,0},lamp{0,-100,0,0};
-    ringo::Pose apple;
+    std::array<ringo::Pose,ringo::Count> people{};
     const Model* actor=nullptr;
     const Model* effects=nullptr;
     const vector<float>* collected=nullptr;
@@ -79,9 +79,13 @@ struct Renderer{
     vec4 reflection{0};
     void reflectFloor(const Frame& frame);
     void gatherLamps();
-    Texture plates,labFine,labBase;
+    Texture plates,labFine,labBase,studyScreens;
+    void loadMonitors(const Storage& files);
     std::array<GLint,172> labIndex{};
-    void loadResearchFinishes(const Storage& files);
+    Texture modernBase,modernFine,dockLetters;
+    std::array<GLint,84> modernIndex{};
+    void loadFinishes(const Storage& files,const char* path,Texture& base,Texture& high,
+                      GLint* lookup,unsigned layers);
     void drawResearch(const Frame& frame,bool depth,bool glass);
     void seaFeatures(const Frame& frame);
     GpuBatch patch,ocean,pond;
@@ -94,8 +98,9 @@ struct Renderer{
         void destroy(){coach.destroy();windows.destroy();wheel.destroy();lamps.destroy();driver.destroy();helm.destroy();}
     } motors[cars.size()][2];
     Program appleCoat,appleDepth;
-    GpuBatch appleman[2];
-    void drawApple(const Frame& frame,bool depth);
+    Texture traveller;
+    GpuBatch walkers[ringo::Count][2];
+    void drawWalkers(const Frame& frame,bool depth);
     Program enamel,carDepth;
     Texture detail,conceptDetails,probe;
     void drawCars(const Frame& frame,bool depth,bool glass);
