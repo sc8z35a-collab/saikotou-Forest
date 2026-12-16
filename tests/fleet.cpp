@@ -11,7 +11,7 @@ int main(int argc,char** argv)try{
     Island map;map.build(disk);
     Simulation sim;sim.init(map,disk,false);
     int steps=0;
-    for(int i=0;i<int(map.fleet.size());i++){
+    for(int i=0;i<firstCivil;i++){
         auto& hull=map.fleet[i];
         vec3 origin=lift(hull.site.center,hull.base);
         auto triangles=[](auto& b){return b.indices.size()/3;};

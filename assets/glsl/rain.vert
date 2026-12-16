@@ -27,7 +27,10 @@ void main(){
         vec4 r=uRoof[i],a=uAxes[i];
         vec3 v=p-r.xyz;
         vec2 q=mat2(a.x,-a.y,a.y,a.x)*v.xz;
-        if(v.y<r.w*q.y+.21&&all(lessThan(abs(q),a.zw)))hidden=true;
+        if(r.w< -1.){
+            vec2 hole=(q+.2)/vec2(3.9,2.15);
+            if(v.y<0.&&length((q-vec2(2.2,0.))/a.zw)<1.&&(length(hole)>1.||v.y< -2.979))hidden=true;
+        }else if(v.y<r.w*q.y+.21&&all(lessThan(abs(q),a.zw)))hidden=true;
     }
     if(hidden){
         vPower=0.;gl_Position=vec4(2.,2.,2.,1.);return;

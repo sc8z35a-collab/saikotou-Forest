@@ -7,7 +7,11 @@ uniform sampler2D uProbe;
 uniform sampler2DArray uTiles;
 vec3 reflections(vec3 dir,float blur){
     vec2 p=vec2(atan(dir.z,dir.x)/TAU+.5,.5-asin(clamp(dir.y,-1.,1.))/3.14159265);
-    p.y=(uHull.w+clamp(p.y,.012,.988))*.25;
+    if(uHull.w<4.)p.y=(uHull.w+clamp(p.y,.012,.988))*.25;
+    else{
+        float tile=uHull.w-4.;
+        p=(clamp(p,vec2(.006,.012),vec2(.994,.988))+vec2(mod(tile,2.),floor(tile*.5)))/vec2(2.,6.);
+    }
     vec3 env=textureLod(uProbe,p,blur).rgb;
     float sky=smoothstep(.35,.74,env.b)*smoothstep(-.112,.239,dir.y);
     env*=mix(vec3(.136,.167,.249),vec3(1.13,1.103,1.09),uDay)*(1.-uStorm*.24);
@@ -44,7 +48,7 @@ void main(){
     if(mat==1){
         float phase=.873+.127*exterior;
         bool outer=dot(normalize(vN),view)>0.;
-        float base=uHull.w==0.?.637:.694;
+        float base=uHull.w>=12.?.453:uHull.w==0.?.637:.694;
         vec3 reflected=reflections(r,.629);
         float sun=pow(sat(dot(r,uSun)),294.)*uDay*shadeAt(vP,n);
         vec3 tint=c*sqrt(uAmbient)*.306+reflected*(.453+.347*f);
@@ -117,6 +121,45 @@ void main(){
         c*=.835+.225*noise.g+.364*hair(max(st.x,st.y)-.489,.006,.031);
         mirror=.121;
     }else if(mat==21){mirror=.012;gloss=.061;}
+    else if(mat==26){
+        // Cut-corner monocrystalline cells, busbars and fine contact fingers.
+        vec2 s=vTex.xy;
+        vec2 fxy=abs(fract(s)-.5);
+        float visibility=1.-smoothstep(.17,.88,max(fwidth(s.x),fwidth(s.y)));
+        float bevel=max(max(fxy.x,fxy.y)-.478,fxy.x+fxy.y-.873);
+        float seam=smoothstep(-.012,.006,bevel);
+        float lines=1.-smoothstep(.014,.05,abs(fract(3.*s.x)-.5));
+        float silver=visibility*max(seam*.617,lines*.273);
+        float fingers=cos(94.248*s.y)*(1.-smoothstep(.01,.06,fwidth(s.y)));
+        c=c*(.804+.26*noise.g+.067*fingers)+silver*vec3(.497,.546,.531);
+        mirror=.248;gloss=.671;
+    }else if(mat==27){
+        float paint=texture(uNoise,uv*2.387).r;
+        c*=.92+.183*paint;
+        mirror=.088;gloss=.77;
+    }else if(mat==28||mat==31){
+        float plaster=texture(uTiles,vec3(uv*.61,mat==28?25.:38.)).g;
+        c*=mat==28?.967+.084*plaster:.729+.419*plaster+noise.r*.101;
+        mirror=mat==28?.026:.014;gloss=.181;
+    }else if(mat==29||mat==32||mat==33){
+        vec2 wood=mat==29?uv.yx:uv;
+        float spread=wood.x*(mat==32?5.4:2.3);
+        float idx=floor(spread+.5);
+        float drift=fract(sin(51.132*idx)*673.51);
+        vec2 board=wood*vec2(.71,.286)+drift;
+        float grain=texture(uTiles,vec3(board,72.)).r;
+        float fiber=texture(uNoise,board*vec2(4.06,.276)).b;
+        float cut=hair(abs(fract(spread)-.5),.003,.004+.412*fwidth(spread));
+        float seam=mat==32?.52:mat==33?.0:.167;
+        c*=(.676+.45*grain+.194*fiber)*(.956+.104*drift)*(1.-seam*cut);
+        gloss=mat==33?.419:.299;mirror=mat==33?.072:.044;
+    }else if(mat==30){
+        vec2 q=uv*69.;
+        q.x+=mod(floor(q.y),2.)*.5;
+        float m=1.-smoothstep(.13,.68,fwidth(q.y));
+        c*=mix(.709,.27+.73*smoothstep(.28,.403,length(fract(q)-.5)),m);
+        mirror=.099;gloss=.254;
+    }
     float nearSurface=smoothstep(.0,.363,p.y);
     ao*=.49+.51*nearSurface;
     vec3 diffuse=lit(vP,n,c,ao,gloss,0.);

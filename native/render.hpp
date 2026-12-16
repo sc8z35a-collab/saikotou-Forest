@@ -59,9 +59,9 @@ struct Renderer{
         GpuBatch outside,cabin,glass;
         Texture light;
         void destroy(){outside.destroy();cabin.destroy();glass.destroy();light.destroy();}
-    } vessels[4];
+    } vessels[fleetSize];
     Program finishCoat;
-    Texture maritimeProbe;
+    Texture maritimeProbe,residentialProbe;
     void drawVessels(const Frame& frame,bool depth,bool glass);
     struct LabBatches {
         bool ready=false;

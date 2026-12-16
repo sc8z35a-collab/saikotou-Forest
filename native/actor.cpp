@@ -267,12 +267,13 @@ vec3 Actor::draw(const Pose& pose,Model& out)const{
     float rise=1.f-down;
     float kneel=ramp(.04f,.44f,rise),stand=ramp(.55f,1.f,rise);
     height=mix(.208f+.288f*kneel,height,stand);
+    height-=.446f*pose.crouch;
     vec3 hip=pose.feet+facing*vec3(sin(a)*.023f*motion+.041f*sin(rise*tau),height,
                                   -.132f*down+.219f*kneel*(1.f-stand));
     float couch=mix(1.37f,.91f,kneel)*(1.f-.40f*ramp(.36f,.56f,rise))*(1.f-stand);
     mat3 rest=pitch(-couch-.92f*swim)*roll(.19f*(1.f-kneel));
     mat3 hips=facing*rest*turn(.112f*cos(a)*motion);
-    float lean=-.041f-.076f*motion-.16f*run-.59f*reach-.074f*pose.sick+breathe;
+    float lean=-.041f-.076f*motion-.16f*run-.59f*reach-.397f*pose.crouch-.074f*pose.sick+breathe;
     mat3 body=facing*rest*turn(-.139f*cos(a)*motion+.48f*pose.torsoTurn)*pitch(lean)*roll(.031f*sin(a)*motion+.067f*reach);
     b.append(pelvis,hip,hips);
     b.append(torso,hip,body);

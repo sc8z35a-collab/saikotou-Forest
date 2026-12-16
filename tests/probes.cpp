@@ -5,17 +5,26 @@
 #include "simulation.hpp"
 using namespace isle;
 int main(int argc,char** argv) try {
-    bool craft=argc==3&&string(argv[2])=="fleet";
+    bool residential=argc==3&&string(argv[2])=="precincts";
+    bool craft=residential||(argc==3&&string(argv[2])=="fleet");
     require(argc==2||craft,"probes OUTPUT.ppm [fleet]");
-    constexpr int n=448,w=1024,h=512;
+    const int n=residential?336:448,w=residential?768:1024,h=w/2;
     Session ctx(n,n);
     Storage fs=localDisk("");
+    // Bootstrap without an older panorama of the new buildings. This also
+    // avoids reflecting a stale image of the building in its neighbour.
+    if(residential)fs.image=[load=fs.image](const string& path){
+        if(path=="world/precincts.webp")return Image{1536,2304,Bytes(1536*2304*4,79)};
+        return load(path);
+    };
     Island map;map.build(fs);
     Renderer renderer;renderer.create(fs,map);renderer.resize(n,n);
     std::ofstream out(argv[1],std::ios::binary);
-    out<<"P6\n"<<w<<" "<<parking.size()*h<<"\n255\n";
-    for(int k=0;k<4;k++){
-        auto position=parking[k];
+    int nx=residential?2:1,ny=residential?6:4;
+    out<<"P6\n"<<w*nx<<" "<<h*ny<<"\n255\n";
+    Bytes buf(nx*ny*w*h*3);
+    for(int k=residential?firstCivil:0;k<(residential?fleetSize:4);k++){
+        auto position=parking[k%4];
         Frame f;
         f.hour=10.35f;f.time=23;f.storm=.07f;
         vec3 p=map.land.point(position.center,1.13f);
@@ -23,6 +32,10 @@ int main(int argc,char** argv) try {
             auto& v=map.fleet[k];
             f.hiddenVessel=k;
             p=lift(v.site.center,v.base)+(k?up*1.941f:vec3(0,4.631f,19.f));
+        }
+        if(residential){
+            p=map.fleet[k].center();
+            if(k==14)p+=vec3(2,1,1);
         }
         std::array<View,6> views;
         std::array<Bytes,6> sides;
@@ -45,13 +58,17 @@ int main(int argc,char** argv) try {
             float e=isle::pi*(.5f-(y+.5f)/h);
             vec3 dir=ray(isle::tau*((x+.5f)/w-.5f),sin(e),cos(e));
             vec3 a=abs(dir);
-            int k=a.x>a.y?(a.x>a.z?0:2):(a.y>a.z?1:2);
-            int i=k*2+(dir[k]>0);
+            int axis=a.x>a.y?(a.x>a.z?0:2):(a.y>a.z?1:2);
+            int i=axis*2+(dir[axis]>0);
             vec3 q=views[i].screen(p+dir*5.f);
             int u=clamp(int(q.x*n),0,n-1),v=clamp(int((1-q.y)*n),0,n-1);
-            out.write(reinterpret_cast<const char*>(&sides[i][(v*n+u)*4]),3);
+            int idx=residential?k-firstCivil:k;
+            size_t offset=((idx/nx*h+y)*nx*w+idx%nx*w+x)*3;
+            require(offset+3<=buf.size(),"probe atlas bounds");
+            std::memcpy(buf.data()+offset,&sides[i][(v*n+u)*4],3);
         }
     }
+    out.write(reinterpret_cast<const char*>(buf.data()),buf.size());
     require(bool(out),"Cannot write panoramas");
     renderer.destroy();
     return 0;

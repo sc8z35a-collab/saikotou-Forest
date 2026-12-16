@@ -2,8 +2,12 @@
 
 namespace isle {
 namespace {
-// Only the southern tracks, headland and inlet differ from older saves.
-bool reworked(vec2 p){return p.x>-241.f&&p.x<401.f&&p.y>805.f&&p.y<1393.f;}
+// Correct older saves only in the clearings whose elevations changed.
+bool reworked(vec2 p){
+    if(p.x>-241.f&&p.x<401.f&&p.y>805.f&&p.y<1393.f)return true;
+    for(auto center:precincts)if(all(lessThan(abs(p-center),vec2(27.f))))return true;
+    return false;
+}
 template<class F> bool findSite(vec2 from,F accept){
     if(accept(from))return true;
     // Search nearby first, then broaden out to cover both banks of the inlet.

@@ -6,7 +6,7 @@ struct Pose {
     vec3 feet{0};
     float yaw=0;
     float torsoTurn=0,headTurn=0,headTilt=0;
-    float clock=0,cycle=0,speed=0,prone=0,air=0,swim=0,reach=0,sip=0,sick=0;
+    float clock=0,cycle=0,speed=0,prone=0,air=0,swim=0,crouch=0,reach=0,sip=0,sick=0;
     float stepY[2]={};
     bool lantern=false;
 };

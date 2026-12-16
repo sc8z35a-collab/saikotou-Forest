@@ -42,6 +42,16 @@ linktest() {
 mode="${1:-test}"
 if (( $# )); then shift; fi
 case "$mode" in
+bake-fleet)
+    "$cxx" "${flags[@]}" -O3 tools/bake-fleet.cpp "${objects[@]}" \
+        -lz "${WEBP_LINK:--lwebp}" "${EGL_LINK:--lEGL}" -lGLESv2 -o "$build/bake-fleet"
+    "$build/bake-fleet" "$@"
+    ;;
+precincts)
+    linktest probes
+    "$build/probes" "$out/views.ppm" precincts
+    magick "$out/views.ppm" -strip -quality 91 assets/world/precincts.webp
+    ;;
 bake-lab)
     # Optional offline dependency, not linked to the Android or game targets.
     extra=()
@@ -69,7 +79,7 @@ cars)
     linktest cars
     "$build/cars" "$out"
     ;;
-fleet|lab)
+fleet|lab|residences)
     linktest "$mode"
     "$build/$mode" "$out"
     ;;
@@ -101,5 +111,5 @@ record)
     ffmpeg -v warning -y -i "$out/film.mp4" -f f32le -ar 48000 -ac 2 -i "$out/sound.f32" \
         -c:v copy -c:a aac -b:a 160k -movflags +faststart -shortest "$out/$video.mp4"
     ;;
-*) echo "Usage: tools/test-native.sh [test | bake-lab | probes | cars | fleet | lab | ruins | traverse | day | display | capture SCENE... | record [walk|tour]]" >&2; exit 2;;
+*) echo "Usage: tools/test-native.sh [test | residences | precincts | bake-fleet | bake-lab | probes | cars | fleet | lab | ruins | traverse | day | display | capture SCENE... | record [walk|tour]]" >&2; exit 2;;
 esac

@@ -95,6 +95,11 @@ void Renderer::create(const Storage& files,const Island& map,int q){
         maritimeProbe.load(image.w,image.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,image.rgba.data(),true,false,true);
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
     }
+    {
+        auto image=files.image("world/precincts.webp");
+        require(image.w==1536&&image.h==2304,"Bad panoramas for civil spacecraft and houses");
+        residentialProbe.load(image.w,image.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,image.rgba.data(),true,false,true);
+    }
     mats.loadArray(files,"surf/%02d.webp",512,512,SurfaceCount);
     kit.loadArray(files,"kit/%d.webp",256,256,13,false);
     normals.loadArray(files,"surf/n%d.webp",512,512,6);
@@ -198,7 +203,7 @@ void Renderer::destroy(){
     for(auto& h:homes)h.destroy();
     for(auto& h:ruins)h.destroy();
     for(auto& h:vessels)h.destroy();
-    finishCoat.destroy();maritimeProbe.destroy();
+    finishCoat.destroy();maritimeProbe.destroy();residentialProbe.destroy();
     for(auto& batch:facility)batch.destroy();
     facility.clear();
     laboratory.destroy();labDepth.destroy();plates.destroy();
@@ -379,15 +384,16 @@ void Renderer::drawVessels(const Frame& f,bool depth,bool glass){
         auto& v=world().fleet[id];
         auto& g=vessels[id];
         auto origin=lift(v.site.center,v.base);
-        vec3 center=origin+(id?up*1.62f:vec3(0,5.4f,6.3f));
+        vec3 center=v.center();
         float d=distance(f.view.eye,center);
-        if(d>(id?(f.aerial?670.f:293.f):(f.aerial?1730.f:675.f))||!fr.visible(center,id?7.82f:40.6f))continue;
+        if(d>(id?(f.aerial?670.f:293.f):(f.aerial?1730.f:675.f))||!fr.visible(center,v.radius()))continue;
         if(!started){
             send(p,f,depth);
             if(!depth){maritimeProbe.bind(15);p.set("uProbe",15);}
             started=true;
         }
         if(!depth){
+            (id>=firstCivil?residentialProbe:maritimeProbe).bind(15);
             Vessel::Grid grid=v.grid();
             p.set("uHull",vec4(origin,float(id)));
             p.set("uRoomScale",vec3(1)/grid.meters());p.set("uRoomOrigin",grid.origin);

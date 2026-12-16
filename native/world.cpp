@@ -22,6 +22,7 @@ void Island::build(const Storage& files){
     prepareBerths();
     buildFleet();
     buildResearch();station->applyLighting(files);
+    preparePrecincts();buildAnnexes();
     // Keep the pull-offs clear without disturbing the generation
     // order or changing ids of resources in existing expeditions.
     for(auto& c:cells){
@@ -113,6 +114,7 @@ bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam,const lab::Lif
         }
     }
     for(const auto& vessel:fleet)if(vessel.near(p)){
+        for(const auto& rail:vessel.rails)if((!cam||rail.camera)&&rail.blocks(p,bottom,h,r))return true;
         for(const auto& w:vessel.walls)if((!cam||w.camera)&&w.intersects(p,bottom,h,r))return true;
         for(const auto& f:vessel.floors)if(f.contains(p,.009f)){
             float surface=f.y(p);
@@ -293,6 +295,10 @@ void Island::detail(PlantPatch& patch,int x,int z)const{
         for(auto pad:landings){
             vec2 q=abs(p-pad);
             onPad|=q.x<6.05f&&q.y<6.23f;
+        }
+        for(size_t k=0;k<precincts.size();++k){
+            auto d=abs(p-precincts[k]);
+            onPad|=all(lessThan(d,clearanceSize(int(k))-vec2(.62f)));
         }
         if(onPad||(abs(p.x-mooring.x)<1.82f&&p.y>mooring.y-32.f&&p.y<mooring.y))continue;
         vec2 keep=abs(p-headland);

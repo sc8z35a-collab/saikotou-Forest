@@ -273,6 +273,12 @@ void Simulation::useWorld(vec2 p){
     int site=currentShelter();
     if(site>=0&&score(save.huts[site].bed())<.256f){restAtBed();return;}
     for(const auto& vessel:world().fleet)if(vessel.near(plane(player()))){
+        for(auto tap:vessel.taps)if(distance(player()+up,tap)<2.02f&&score(tap)<.153f&&
+                distance(world().camera(player()+up*(1.37f-.45f*world().lowHeadroom(plane(player()),player().y)),tap,.04f),tap)<.102f){
+            save.vitals.drinking=1.f;drinking=1;event(Drink);
+            if(save.hasFlask)save.stock[Water]=stockLimit(Water);
+            return;
+        }
         for(auto bed:vessel.bunks)if(distance(player()+up*.58f,bed)<2.28f&&score(bed)<.213f&&
              distance(world().camera(player()+up*1.25f,bed+up*.184f,.05f),bed+up*.184f)<.12f){
             restAtBed();return;
@@ -312,6 +318,7 @@ void Simulation::useWorld(vec2 p){
     if(abs(click.x)<.146f&&abs(click.y)<.239f&&torso.z>0)togglePack();
 }
 void Simulation::jump(){
+    if(world().lowHeadroom(plane(player()),player().y)>.01f)return;
     if(!contact||inWater||save.vitals.stamina<.15f||grabbing>0)return;
     vertical=4.64f;contact=false;save.vitals.stamina-=.109f;event(Exhale);
 }
@@ -326,6 +333,7 @@ void Simulation::walkStep(float dt){
     float lengthAxis=length(axis);
     vec3 wish=forward(s.yaw)*(-axis.y)+lateral(s.yaw)*axis.x;
     float pace=inWater?1.74f:2.67f+3.96f*ramp(.65f,1,lengthAxis)*ramp(.024,.179,v.stamina);
+    pace*=1.f-.748f*world().lowHeadroom(plane(player()),player().y);
     if(v.health<.19f)pace*=.61f;
     if(grabbing>.35f)pace*=.26f;
     vec3 desired=wish*pace;
@@ -349,7 +357,10 @@ void Simulation::walkStep(float dt){
         float y=floorY(q,contact?jumpStep:.164f);
         float base=contact?max(y,player().y-.26f):player().y;
         if(y>player().y+(contact?jumpStep:.177f))return false;
-        if(world().blocked(q,base+.024f,1.707f,.268f,false,&save.lift)||carBlocks(q,base+.024f,1.707f,.268f))return false;
+        // The GT is a 1320 mm high seated cabin. Bend knees and spine as
+        // the sill approaches, using the same continuous factor as the lens.
+        float height=1.707f-.524f*world().lowHeadroom(q,base);
+        if(world().blocked(q,base+.024f,height,.268f,false,&save.lift)||carBlocks(q,base+.024f,1.707f,.268f))return false;
         for(auto& hut:s.huts)if(hut.blocks(lift(q,base+.024f),1.707f,.268f))return false;
         s.position.x=q.x;s.position.z=q.y;
         return true;
@@ -444,7 +455,8 @@ View Simulation::follow()const{
     vec3 dir=forward(a)*cos(s.pitch)+up*sin(s.pitch);
     vec3 right=lateral(a);
     float bob=.021f*run*sin(gait*2.f-.39f)+.011f*sin(clock*1.97f);
-    vec3 center=lift(plane(player()),camBase+1.357f+bob-.24f*swimming);
+    float duck=world().lowHeadroom(plane(player()),player().y);
+    vec3 center=lift(plane(player()),camBase+1.357f+bob-.24f*swimming-.458f*duck);
     float distance=(inCover?1.94f:2.38f)+.43f*run;
     float offset=(inCover?.477f:.647f)*shoulder;
     if(world().blocked(plane(center),center.y-.205f,.41f,.205f,true,&save.lift)){
@@ -498,7 +510,7 @@ View Simulation::follow()const{
     }
     float d=length(eye-center);
     if(d<.68f){
-        vec3 upCenter=center+up*.232f;
+        vec3 upCenter=center+up*(.232f-.193f*duck);
         vec3 second=camera(upCenter,upCenter+right*(offset*.77f)-dir*.87f);
         if(length(second-upCenter)>d)eye=second;
     }
@@ -610,6 +622,12 @@ void Simulation::dynamicProps(){
     }
     if(frame.storm>.32f)for(const auto& vessel:world().fleet){
         if(distance(vessel.site.center,plane(eye))>74.f)continue;
+        if(vessel.site.variant==14){
+            // The ring has an open courtyard. Keep rain in the opening.
+            vec2 o=vessel.site.center;
+            frame.shelterMask[frame.shelterCount++]={{o.x,vessel.base+7.179f,o.y,-2.f},{1.f,0,10.8f,6.6f}};
+            continue;
+        }
         for(auto& r:vessel.roof){
             vec3 c=(r.lo+r.hi)*.5f;
             vec2 d=plane(r.hi-r.lo)*.5f;
@@ -697,7 +715,7 @@ void Simulation::makeFrame(){
     po.feet=player();po.yaw=save.heading;po.speed=speed;po.cycle=gait;po.clock=clock;
     po.headTurn=clamp(angleDiff(save.heading,save.yaw),-.77f,.77f)*.64f;
     po.torsoTurn=po.headTurn*.49f;po.headTilt=save.pitch*.366f;
-    po.air=airborne;po.swim=swimming;
+    po.air=airborne;po.swim=swimming;po.crouch=world().lowHeadroom(plane(player()),player().y);
     po.reach=sin(pi*grabbing);po.sip=sin(pi*drinking);
     po.sick=f.distress;
     po.prone=opening?1.f-ramp(15.33f,20.27f,intro):respawn>0?ramp(3.7,1.94,respawn):0.f;
@@ -710,7 +728,7 @@ void Simulation::makeFrame(){
         }
     }
     f.actor=nullptr;f.lamp=vec4(0,-90,0,0);
-    bool tooNear=length(f.view.eye-player()-up*1.39f)<.655f;
+    bool tooNear=length(f.view.eye-player()-up*(1.39f-.469f*po.crouch))<.655f;
     if(!driving()&&!tooNear&&length(f.view.eye-player())<48){
         vec3 light=actor.draw(po,person);
         f.actor=&person;
@@ -786,8 +804,7 @@ bool Simulation::restore(){
             abs(car.center.x)>576||abs(car.center.y)>1472)return false;
     if(!state.lift.valid())return false;
     save=state;
-    if(legacy){adaptToTerrain();migrateParking();}
-    if(previous&&lab::inHoist(plane(player()),20.f)&&!driving())adaptToTerrain();
+    if(legacy||(previous&&!driving())){adaptToTerrain();migrateParking();}
     if(driving())save.position=world().land.point(save.motors[save.seat].center);
     return true;
 }

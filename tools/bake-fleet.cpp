@@ -5,6 +5,7 @@
 #include <fstream>
 #include <cstdio>
 #include <numeric>
+namespace isle {void logMessage(const char*,...){} }
 using namespace isle;
 namespace {
 struct Irradiance {
@@ -96,7 +97,7 @@ struct Irradiance {
     }
 };
 }
-int main()try{
+int main(int argc,char** argv)try{
     Storage fs;
     fs.read=[](const string& name){
         std::ifstream f("assets/"+name,std::ios::binary);
@@ -104,7 +105,10 @@ int main()try{
         return Bytes(std::istreambuf_iterator<char>(f),{});
     };
     Island island;island.land.load(fs);island.buildFleet();
-    for(int id=0;id<4;id++){
+    island.buildAnnexes();
+    int first=argc>=2?std::stoi(argv[1]):0,last=argc>=3?std::stoi(argv[2]):fleetSize-1;
+    require(first>=0&&last<fleetSize&&last>=first,"Expected inclusive vessel indices");
+    for(int id=first;id<=last;id++){
         auto& vessel=island.fleet[id];
         Irradiance field(vessel.grid());
         field.voxelize(vessel.geo.solid);field.voxelize(vessel.cabin);

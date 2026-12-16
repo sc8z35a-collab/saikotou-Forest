@@ -1,5 +1,6 @@
 #pragma once
 #include "geometry.hpp"
+#include "annex.hpp"
 #include "research_lift.hpp"
 
 namespace isle {
@@ -73,6 +74,38 @@ struct FittedSpace : Building {
     vector<vec3> bunks;
 };
 struct Vessel : FittedSpace {
+    struct Rail {
+        vec2 start,edge;
+        float y0,y1,width;
+        bool camera;
+        bool blocks(vec2 p,float y,float height,float radius)const{
+            if(y>=y1-.004f||y+height<=y0+.004f)return false;
+            vec2 q=p-start;
+            q-=edge*sat(dot(q,edge)/max(dot(edge,edge),1e-8f));
+            return dot(q,q)<square(width*.5f+radius);
+        }
+    };
+    vector<Rail> rails;
+    vector<vec3> taps;
+    vec3 center()const{
+        vec3 p=lift(site.center,base);
+        if(site.variant==0)return p+vec3(0,5.4f,6.3f);
+        if(site.variant<firstCivil)return p+up*1.62f;
+        return lift(precincts[site.variant-firstCivil],base+(site.villa?3.5f:1.62f));
+    }
+    float radius()const{return site.variant==0?40.6f:site.variant==14?16.f:site.villa?10.76f:8.5f;}
+    bool underRing(vec3 p)const{
+        vec2 q=plane(p)-site.center;
+        if(p.y<base-.1f||p.y>base+7.69f)return false;
+        if(p.y<base+3.91f){
+            vec2 r=(q-vec2(.6f,-.3f))/vec2(6.1f,3.7f);
+            return dot(r,r)<1.f;
+        }
+        vec2 e=(q-vec2(2.1f,-.1f))/vec2(9.5f,5.5f);
+        vec2 hole=(q+vec2(.2f,.2f))/vec2(3.9f,2.15f);
+        return dot(e,e)<1&&dot(hole,hole)>1;
+    }
+    bool inside(vec3 p)const{return site.variant==14?underRing(p):Building::inside(p);}
     // Baked diffuse sky, warm and cool light per air sample.
     struct Grid {
         ivec3 size;
@@ -83,6 +116,14 @@ struct Vessel : FittedSpace {
     };
     Grid grid()const{
         vec3 p=lift(site.center,base);
+        if(site.variant==14)return {{160,62,104},.1575f,center()-vec3(12.6f,4.18f,8.19f)};
+        if(site.variant==13)return {{120,64,84},.134f,center()-vec3(8.04f,4.13f,5.628f)};
+        if(site.variant==12)return {{76,68,112},.108f,center()-vec3(3.64f,4.01f,6.048f)};
+        if(site.variant>=firstCivil){
+            auto& c=civil[site.variant-firstCivil];
+            ivec3 n(4*int(ceil((c.beam+2.74f)/.36f)),4*int(ceil((c.height+1.08f)/.36f)),4*int(ceil((c.length+1.62f)/.36f)));
+            return {n,.09f,p-vec3(n.x*.045f,.52f,(n.z*.09f-c.length)*.5f)};
+        }
         if(site.variant==0)return {{80,80,248},.20f,p-vec3(8.f,2.2f,2.8f)};
         return {{88,56,144},.099f,p-vec3(4.356f,.88f,7.128f)};
     }
@@ -105,7 +146,7 @@ struct Island {
     vector<Cell> cells;
     std::array<Building,sites.size()> houses{};
     std::array<Building,2> ruins{};
-    std::array<Vessel,4> fleet{};
+    std::array<Vessel,fleetSize> fleet{};
     vector<Item> items;
     int itemCount=0;
     int initialItems=0;
@@ -141,6 +182,9 @@ struct Island {
     void prepareBerths();
     void buildResearch();
     void buildFleet();
+    void buildAnnexes();
+    void preparePrecincts();
+    float lowHeadroom(vec2 p,float y)const;
     void understory();
     void gradeTrack();
     void grade(const vector<vec2>& path,float bayHeight=0);

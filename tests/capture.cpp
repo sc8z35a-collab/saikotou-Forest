@@ -3,6 +3,7 @@
 #include <filesystem>
 #include "photography.hpp"
 #include "research_views.hpp"
+#include "residential_views.hpp"
 using namespace isle;
 int main(int argc,char** argv) try {
     require(argc>=5,"capture WIDTH HEIGHT OUTPUT scene [...scene]");
@@ -211,6 +212,7 @@ int main(int argc,char** argv) try {
         }
         photo::closeUp(map,sim.frame,name,sim.aspect);
         photo::station(sim,name);
+        photo::residential(sim,name);
         double t=now();
         r.render(sim.frame);glFinish();
         logMessage("%s: %.3fs, %d draws, %d tris",name.c_str(),now()-t,r.stats.draws,r.stats.triangles);
