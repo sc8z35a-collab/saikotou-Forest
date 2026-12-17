@@ -41,10 +41,13 @@ void Mixer::update(const Simulation& s){
     float pace=abs(s.drive.speed);
     float ratio=pace<4.7f?1.f:pace<8.7f?.668f:.485f;
     float revs=min(5200.f,820.f+pace*ratio*591.f+abs(s.moveAxis.y)*617.f);
-    float pulses=s.save.seat==1?2.f:3.f; // four or six cylinders, four-stroke
+    int engine=s.save.seat;
+    bool electric=engine==2||engine==3;
+    if(engine>=4)revs*=engine==4?.816f:engine==5?1.04f:engine==6?.947f:1.112f;
+    float pulses=engine==1||engine==4||engine==5?2.f:3.f; // four or six cylinders, four-stroke
     seat.store(s.save.seat,std::memory_order_relaxed);
-    motor.store(s.driving()?(s.save.seat>=2?.65f:1.f):0.f,std::memory_order_relaxed);
-    rev.store(s.save.seat>=2?(105.f+pace*24.f):revs*pulses/60.f,std::memory_order_relaxed);
+    motor.store(s.driving()?(electric?.65f:1.f):0.f,std::memory_order_relaxed);
+    rev.store(electric?(105.f+pace*24.f):revs*pulses/60.f,std::memory_order_relaxed);
     road.store(s.driving()?sat(pace*.079f):0.f,std::memory_order_relaxed);
     local.store(s.inWater?1.f:0.f,std::memory_order_relaxed);
 }
@@ -104,7 +107,7 @@ void Mixer::mix(float* samples,int count){
             float pulses=.082f*sin(phase)+.054f*sin(2*phase+.3f)+.031f*sin(3*phase+.59f)
                          +.018f*sin(5*phase)+.035f*sin(.5f*phase);
             float exhaust=env.motor*(pulses*(.55f+sat(env.rev/250.f))+.21f*filtered[0][0]);
-            if(lastSeat>=2){
+            if(lastSeat==2||lastSeat==3){
                 float spin=sin(phase)+.293f*sin(phase*2.0f)+.13f*sin(phase*5.f);
                 float glide=sin(phase*.5f+.71f*sin(time*3.6f));
                 exhaust=env.motor*((.023f+.073f*env.road)*spin+.041f*glide);

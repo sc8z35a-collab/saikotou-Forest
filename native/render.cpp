@@ -100,7 +100,7 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     }
     auto sheet=[&](Texture& tex,const string& name){
         Image img=files.image("cars/"+name+".webp");
-        require(img.w==1024&&img.h==(name=="light"?2048:1024),"Invalid car atlas");
+        require(img.w==(name=="light"?2048:1024)&&img.h==img.w,"Invalid car atlas");
         tex.load(img.w,img.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,img.rgba.data(),true,false,true);
     };
     sheet(detail,"detail");sheet(conceptDetails,"concept");sheet(probe,"light");
@@ -516,7 +516,7 @@ void Renderer::drawCars(const Frame& f,bool depth,bool glass){
         }
         auto& g=motors[id][d>(quality==0?14.f:27.f)?1:0];
         if(!depth){
-            (id>=2?conceptDetails:detail).bind(14);
+            ((id==2||id==3)?conceptDetails:detail).bind(14);
             p.set("uVehicle",vec4(id,pose.lights?1:0,pose.braking?1:0,pose.reversing?1:0));
             p.set("uCarFloor",center.y);
             p.set("uMotion",vec2(pose.kmh,pose.running?1:0));

@@ -116,7 +116,7 @@ int main(int argc,char** argv) try {
         if(name=="channel")landmark(ravine,bridgeTop,{25,-19,7},{0,-12,0},58,15.1f);
         if(name=="deck")landmark(ravine,bridgeTop,{.843f,1.64f,-36},{-.25f,-1,0},60,8.21f);
         if(name=="highbridge")landmark(ravine,bridgeTop,{-26,16,21},{0,-10,0},53,16.01f);
-        const string models[]={"blue","purple","silver","prism"};
+        const std::array<string,cars.size()> models={"blue","purple","silver","prism","mist","jade","garnet","ivory"};
         for(int i=0;i<int(cars.size());++i){
             string prefix=models[i];
             if(name.compare(0,prefix.size(),prefix)!=0)continue;
@@ -140,6 +140,8 @@ int main(int argc,char** argv) try {
                 sim.makeFrame();
             }
             else if(viewpoint=="cabin")view({-.014f,1.072f,.52f},{-.074f,.78f,-.32f},66);
+            else if(viewpoint=="near")view({4.81f,1.265f,-5.67f},{.038f,.65f,-.099f},20.25f);
+            else if(viewpoint=="cluster")view(cars[i].eye,cars[i].eye+vec3(-.15f,-.306f,-.554f),57);
             else if(viewpoint=="under")view({0,-3.51f,0},{.01f,0,0},72);
             else if(viewpoint=="rear")view({3.49f,1.27f,4.68f},{0,.65f,.23f},27);
             else if(viewpoint=="side")view({-6.88f,.96f,0.f},{0,.689f,0},23.4);

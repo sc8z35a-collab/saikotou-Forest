@@ -88,7 +88,7 @@ struct Simulation {
     void driveStep(float dt);
     View chase()const;
     void showVehicles();
-    void migrateParking();
+    void migrateParking(int first=0);
     void adaptToTerrain();
     bool fitShelter(Shelter& proposed,bool respectCars)const;
     void init(const Island& map,const Storage& fs,bool useSave=true);

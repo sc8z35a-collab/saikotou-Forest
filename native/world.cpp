@@ -22,7 +22,13 @@ void Island::build(const Storage& files){
     prepareBerths();
     buildFleet();
     buildResearch();station->applyLighting(files);
-    preparePrecincts();buildAnnexes();
+    // Cut new access lanes only after all persistent foraging IDs are assigned.
+    for(int id:{4,5,7})grade(approachRoad(id),land.at(parking[id].center));
+    preparePrecincts();
+    // The west switchback must be graded AFTER the villa's fill is in
+    // place, otherwise the edge of its apron creates a severe crossfall.
+    grade(approachRoad(6),land.at(estateCenter));
+    buildAnnexes();
     // Keep the pull-offs clear without disturbing the generation
     // order or changing ids of resources in existing expeditions.
     for(auto& c:cells){

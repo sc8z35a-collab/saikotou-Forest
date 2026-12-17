@@ -34,6 +34,25 @@ vector<vec2> viaductTrack(){
     constexpr vec2 p[]={{228,1031},{216,1025},{207,1016},{197,1011},{190,1013}};
     return sampleTrack(p);
 }
+vector<vec2> approachRoad(int id){
+    if(id==4){
+        constexpr vec2 p[]={{-199,497.6},{-211,497.6},{-223,500},{-235,507},{-239,521},{-238,536},
+            {-241,549},{-249,559},{-252,571}};
+        return sampleTrack(p);
+    }
+    if(id==5){
+        constexpr vec2 p[]={{159,891.5},{171,894},{185,900},{197,902},{210,904},{224,904}};
+        return sampleTrack(p);
+    }
+    if(id==6){
+        constexpr vec2 p[]={{192,1276.5},{178,1276.5},{165,1279},{156,1272},{153,1259},{149,1246},{145,1233},
+            {139,1218},{127,1208},{117,1206}};
+        return sampleTrack(p);
+    }
+    constexpr vec2 p[]={{72.5,1205},{87,1206},{104,1208},{117,1206},{121,1194},{118,1182},
+        {111,1170},{96,1159},{91,1153}};
+    return sampleTrack(p);
+}
 void Island::gradeTrack(){
     grade(viaductTrack(),19.82f);grade(headlandTrack(),21.32f);grade(forestTrack());
 }
@@ -61,7 +80,10 @@ void Island::grade(const vector<vec2>& path,float bayHeight){
             if(dist<s.d2)s={dist,int(i-1),t};
         }
     }
+    bool switchback=path.front()==parking[6].center;
+    float run=0;
     for(int i=0;i<int(path.size());++i){
+        if(i)run+=length(path[i]-path[i-1]);
         float sum=0,total=0;
         for(int j=max(0,i-56);j<=min(i+56,int(path.size())-1);++j){
             float wt=exp(-square((j-i)*.042f));sum+=heights[j]*wt;total+=wt;
@@ -70,6 +92,10 @@ void Island::grade(const vector<vec2>& path,float bayHeight){
         if(bayHeight>0){
             // Flatten the parking bay, then follow the contour downhill.
             grade[i]=mix(bayHeight,grade[i],ramp(5.f,25.f,distance(path.front(),path[i])));
+            if(switchback){
+                float formed=mix(bayHeight,5.49f,ramp(6.f,77.f,run));
+                grade[i]=mix(formed,grade[i],ramp(58.f,83.f,run));
+            }
         }
     }
     auto projection=[&](vec2 p)->Station{
@@ -135,6 +161,10 @@ void Island::grade(const vector<vec2>& path,float bayHeight){
         float bay=bayHeight>0?1.f-ramp(4.6f,10.91f,distance(pos,path.front())):0.f;
         float blend=max(bay,1-ramp(3.23f,10.94f,d))*ramp(7.5f,12.75f,distance(pos,springs[0]))*
                     ramp(7.5f,12.75f,distance(pos,springs[1]));
+        if(switchback){
+            float clear=length(max(abs(pos-estateCenter)-vec2(21.5f,13.2f),vec2(0)));
+            blend*=ramp(0.f,3.6f,clear);
+        }
         float y=mix(land.vertex(x,z),level(pos,s),blend);
         land.elevation[(z+Relief::cz)*Relief::width+x+Relief::cx]=uint16_t(round(200.f*(y+64)));
         if(x%2==0&&z%2==0){

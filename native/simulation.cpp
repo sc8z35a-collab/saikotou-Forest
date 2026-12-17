@@ -815,8 +815,14 @@ bool Simulation::restore(){
     Header h;
     in.read(reinterpret_cast<char*>(&h),sizeof(h));
     if(!in||h.magic!=Header{}.magic)return false;
-    bool fromSeven=h.version==7&&h.size==offsetof(Expedition,people)&&h.count==gone.size();
-    bool previous=h.version==6&&h.size==offsetof(Expedition,lift)&&h.count==gone.size();
+    // Version 6/7 had four 12-byte parking records immediately followed
+    // by the driver index, then in version 7 the laboratory car state.
+    // The extra slots must start with their actual parking coordinates.
+    constexpr size_t oldSeat=offsetof(Expedition,motors)+sizeof(Parking)*4;
+    constexpr size_t oldLift=oldSeat+sizeof(int);
+    static_assert(oldLift==432 && sizeof(lab::LiftState)==32);
+    bool fromSeven=h.version==7&&h.size==oldLift+sizeof(lab::LiftState)&&h.count==gone.size();
+    bool previous=h.version==6&&h.size==oldLift&&h.count==gone.size();
     bool legacy=(h.version==5&&h.size==offsetof(Expedition,motors)&&h.count==gone.size())||
         (h.count==uint32_t(world().initialItems)&&
         ((h.version==3&&h.size==offsetof(Expedition,gathered))||
@@ -825,7 +831,12 @@ bool Simulation::restore(){
     Bytes raw(h.size+sizeof(float)*h.count);
     if(!in.read(reinterpret_cast<char*>(raw.data()),raw.size())||h.checksum!=crc32(0,raw.data(),uInt(raw.size())))return false;
     Expedition state;
-    std::memcpy(&state,raw.data(),h.size);
+    if(fromSeven||previous){
+        std::memcpy(static_cast<void*>(&state),raw.data(),oldSeat);
+        std::memcpy(&state.seat,raw.data()+oldSeat,sizeof(state.seat));
+        if(fromSeven)std::memcpy(&state.lift,raw.data()+oldLift,sizeof(state.lift));
+        if(state.seat>=4)return false;
+    }else std::memcpy(&state,raw.data(),h.size);
     if(!std::isfinite(state.elapsed)||!std::isfinite(state.solar)||!std::isfinite(length(state.position))||
        abs(state.position.x)>1370||abs(state.position.z)>2290||abs(state.position.y)>248||state.vitals.health<=0)return false;
     for(int i=0;i<6;i++)if(state.stock[i]<0||state.stock[i]>stockLimit(i))return false;
@@ -844,8 +855,11 @@ bool Simulation::restore(){
         patrols[k]=ringo::Walk{};patrols[k].actor=k;
         if(legacy||previous||fromSeven)patrols[k].start(*this,k);
     }
-    if(legacy||(previous&&!driving())){adaptToTerrain();migrateParking();}
-    if(fromSeven&&!driving()&&!lab::enclosed(plane(player()),player().y))adaptToTerrain();
+    if(legacy||previous||fromSeven){
+        if(!driving()&&!lab::enclosed(plane(player()),player().y))adaptToTerrain();
+        if(legacy)migrateParking();
+        else migrateParking(4);
+    }
     if(driving())save.position=world().land.point(save.motors[save.seat].center);
     return true;
 }

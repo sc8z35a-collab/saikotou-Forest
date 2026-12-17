@@ -663,7 +663,9 @@ struct Shop {
 };
 }
 Automobile makeConcept(int id,bool distant);
+Automobile makeHeritage(int id,bool distant);
 Automobile makeCar(int id,bool distant){
+    if(id>=4)return makeHeritage(id,distant);
     if(id>=2)return makeConcept(id,distant);
     Shop shop(id,distant);
     shop.panels();shop.deck();shop.cabin();shop.appointments();

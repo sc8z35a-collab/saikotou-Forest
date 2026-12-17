@@ -234,6 +234,7 @@ struct Island {
 vector<vec2> forestTrack();
 vector<vec2> headlandTrack();
 vector<vec2> viaductTrack();
+vector<vec2> approachRoad(int id);
 Model makeNatural(Form type,int lod);
 Model makeGoods(Form type,int lod=0);
 Model makeShip();

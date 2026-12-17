@@ -11,7 +11,7 @@ void touch(Simulation& sim,vec2 p){
 }
 // Test-only pure-pursuit driver. The Android game receives no directions.
 void road(Simulation& s,int id){
-    auto path=id==2?headlandTrack():id==3?viaductTrack():forestTrack();
+    auto path=id>=4?approachRoad(id):id==2?headlandTrack():id==3?viaductTrack():forestTrack();
     if(id==1)std::reverse(path.begin(),path.end());
     auto& spots=s.save.motors;
     if(id==1)path.resize(path.size()-25);
@@ -179,6 +179,54 @@ int main(int argc,char** argv)try{
         distance(plane(recovered.player()),ravine)<76.f,"legacy player on lost ground");
     require(!island.blocked(plane(recovered.player()),recovered.player().y+.024f,1.7f,.27f),"legacy player in new obstruction");
     logMessage("v5 parking, gorge, hut, campfire and regrowth migration passed");
+    // Save v6 and v7 were written before the garage doubled. Author
+    // fixtures in the historical layout, independently of the new struct.
+    auto compact=[&](uint32_t version,int seat,vec3 p,lab::LiftState car=lab::LiftState{}){
+        const uint32_t size=version==7?464:432;
+        Bytes data(size+island.itemCount*sizeof(float),0);
+        Expedition old;
+        old.stock[Water]=3;old.stock[Fruit]=2;old.position=p;old.solar=21.416f;
+        old.motors[2].center+=vec2(.42f,-.17f);
+        std::memcpy(data.data(),&old,428);
+        std::memcpy(data.data()+428,&seat,4);
+        if(version==7)std::memcpy(data.data()+432,&car,32);
+        float respawn=167.1875f;
+        std::memcpy(data.data()+size+575*sizeof(float),&respawn,sizeof(float));
+        uint32_t header[]={0x54534f46U,version,size,uint32_t(island.itemCount),uint32_t(crc32(0,data.data(),data.size()))};
+        std::ofstream stream(path/"strand.sav",std::ios::binary);
+        stream.write((char*)header,sizeof(header));stream.write((char*)data.data(),data.size());
+        require(bool(stream),"write legacy save");
+    };
+    for(int v:{6,7}){
+        compact(v,2,land.point(parking[2].center));
+        Simulation riding;riding.init(island,disk);
+        require(riding.ready()&&riding.save.seat==2&&riding.save.stock[Water]==3&&
+            riding.save.stock[Fruit]==2&&riding.gone.at(575)==167.1875f,"v6/7 lengths or item slots");
+        require(riding.save.motors[2].center==parking[2].center+vec2(.42f,-.17f)&&
+            riding.player()==land.point(riding.save.motors[2].center),"resume at old wheel");
+        for(int i=4;i<8;++i)require(riding.save.motors[i].center==parking[i].center&&
+            riding.canPark(i,riding.save.motors[i]),"legacy read consumed new parking slot");
+        compact(v,-1,land.point(parking[6].center));
+        Simulation walking;walking.init(island,disk);
+        require(walking.ready()&&!walking.driving()&&walking.save.stock[Water]==3&&
+            !walking.carBlocks(plane(walking.player()),walking.player().y,1.74f,.301f),"new parking on old player");
+        compact(v,5,land.point(parking[5].center));
+        require(!walking.restore(),"nonexistent v6/v7 driver accepted");
+    }
+    lab::LiftState cabin;
+    cabin.position=27.5f;cabin.phase=9.5f;cabin.stage=2;cabin.aperture=0;cabin.velocity=-lab::LiftState::rate;
+    compact(7,-1,lift(lab::well,cabin.floor()),cabin);
+    Simulation liftRide;liftRide.init(island,disk);
+    require(liftRide.ready()&&liftRide.save.lift.phase==9.5f&&liftRide.save.lift.stage==2&&
+            liftRide.player().y==cabin.floor()&&!liftRide.inWater,"v7 moving lift restored incorrectly");
+    for(int n=0;n<720;++n){
+        liftRide.advance(1.f/60.f);
+        require(abs(liftRide.player().y-liftRide.save.lift.floor())<.019f,"legacy rider left the lift");
+    }
+    require(liftRide.save.lift.bottom()&&liftRide.save.lift.aperture>.99f&&
+            abs(liftRide.player().y+42)<.019f,"legacy rider stranded");
+    require(liftRide.store()&&liftRide.restore()&&liftRide.save.lift.bottom(),"resave v7 into current layout");
+    logMessage("v6/v7 seated and walking saves, 8 parking records, invalid seats, lift at -14.5 to -42 passed");
     fs::remove(path/"strand.sav");fs::remove(path);
     logMessage("Vehicle regression suite passed");
     return 0;

@@ -13,6 +13,10 @@ int main(int argc,char** argv) try {
     Storage fs=localDisk("");
     // Bootstrap without an older panorama of the new buildings. This also
     // avoids reflecting a stale image of the building in its neighbour.
+    if(!craft)fs.image=[load=fs.image](const string& path){
+        if(path=="cars/light.webp")return Image{2048,2048,Bytes(2048*2048*4,79)};
+        return load(path);
+    };
     if(residential)fs.image=[load=fs.image](const string& path){
         if(path=="world/precincts.webp")return Image{2016,1680,Bytes(2016*1680*4,79)};
         return load(path);
@@ -20,12 +24,12 @@ int main(int argc,char** argv) try {
     Island map;map.build(fs);
     Renderer renderer;renderer.create(fs,map);renderer.resize(n,n);
     std::ofstream out(argv[1],std::ios::binary);
-    int nx=residential?3:1,ny=residential?5:4;
+    int nx=residential?3:craft?1:2,ny=residential?5:4;
     out<<"P6\n"<<w*nx<<" "<<h*ny<<"\n255\n";
     Bytes buf(nx*ny*w*h*3);
-    for(int k=residential?firstCivil:0;k<(residential?fleetSize:4);k++){
+    for(int k=residential?firstCivil:0;k<(residential?fleetSize:craft?4:int(cars.size()));k++){
         if(craft&&map.fleet[k].site.variant!=k)continue;
-        auto position=parking[k%4];
+        auto position=parking[k%cars.size()];
         Frame f;
         f.hour=10.35f;f.time=23;f.storm=.07f;
         vec3 p=map.land.point(position.center,1.13f);

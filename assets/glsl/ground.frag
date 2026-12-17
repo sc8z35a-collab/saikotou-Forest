@@ -8,7 +8,7 @@ uniform vec3 uHero;
 uniform vec2 uShaft,uInfinity;
 uniform vec4 uSprig[7];
 uniform int uSprigs;
-uniform vec4 uTrace[12],uCarGround[4];
+uniform vec4 uTrace[12],uCarGround[8];
 vec3 tile(vec2 p,float layer){return texture(uTiles,vec3(p,layer),-.31).rgb;}
 void main(){
     vec3 p=vP;float d=distance(p,uEye);
@@ -58,14 +58,14 @@ void main(){
     float ao=mix(occ,sqrt(occ),.53)*soil.a;
     vec2 hd=p.xz-uHero.xz;
     ao*=1.-.38*exp(-9.*dot(hd,hd))*sat(1.-abs(p.y-uHero.y));
-    for(int i=0;i<4;i++){
+    for(int i=0;i<8;i++){
         vec4 car=uCarGround[i];
         vec2 q=p.xz-car.xy;
         if(dot(q,q)<9.){
             q=abs(vec2(dot(q,car.zw),dot(q,vec2(-car.w,car.z))));
             vec2 edge=max(q-vec2(.59,1.62),vec2(0.));
             ao*=.21+.79*smoothstep(.04,.8,length(edge));
-            ao*=.37+.63*smoothstep(.04,.28,length(q-(i<2?vec2(.784,1.33):vec2(.852,1.425))));
+            ao*=.37+.63*smoothstep(.04,.28,length(q-(i>=4?vec2(.692,1.179):i<2?vec2(.784,1.33):vec2(.852,1.425))));
         }
     }
     if(d<5.39&&uSprigs>0){

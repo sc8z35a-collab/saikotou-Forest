@@ -67,10 +67,10 @@ bool Simulation::canPark(int id,Parking spot)const{
     }
     return true;
 }
-void Simulation::migrateParking(){
+void Simulation::migrateParking(int first){
     // A player or a shelter in an older save may already occupy a pull-off.
     // Move the new car locally, never the existing player or their belongings.
-    for(int id=0;id<int(cars.size());id++){
+    for(int id=first;id<int(cars.size());id++){
         auto& spot=save.motors[id];
         auto valid=[&](Parking p){
             return clearance(plane(player()),p,cars[id])>.51f&&canPark(id,p);
@@ -125,8 +125,9 @@ bool Simulation::leaveCar(){
         clearTouches();event(DoorLatch);store();return true;
     };
     // Prefer a clear door. Keep an escape route when parked against a wall.
+    float preferred=cars[save.seat].eye.x>0?1.f:-1.f;
     for(float z:{-.177f,.389f,-.85f,1.14f,-1.56f,1.926f}){
-        for(float s:{-1.f,1.f})if(enter({s*1.447f,z}))return true;
+        for(float s:{-1.f,1.f})if(enter({s*-preferred*1.447f,z}))return true;
     }
     for(float s:{1.f,-1.f})for(float x:{0.f,-.73f,.73f})if(enter({x,s*2.69f}))return true;
     return false;
@@ -143,7 +144,7 @@ void Simulation::driveStep(float dt){
     float target=throttle*(throttle<0?4.46f:top);
     bool stopping=d.brake>0||target*d.speed<0;
     float before=d.speed;
-    float accel=stopping?12.9f:abs(target)<abs(d.speed)?6.71f:id==2?6.34f:id==3?7.25f:4.95f;
+    float accel=stopping?12.9f:abs(target)<abs(d.speed)?6.71f:id==2?6.34f:id==3?7.25f:id==4?4.1f:id==6?5.96f:id==7?5.64f:4.95f;
     d.speed+=clamp(target-d.speed,-accel*dt,accel*dt);
     d.steer=approach(d.steer,moveAxis.x*mix(.62f,.31f,ramp(3.f,top,abs(d.speed))),8.6f,dt);
     float delta=d.speed*dt;
@@ -226,7 +227,7 @@ void Simulation::showVehicles(){
             // Limit throw at walls, the hillside and tree trunks.
             vec3 hit=world().camera(lens,lens+beam*25.f,.043f);
             frame.headlamp=vec4(lens,length(hit-lens)+1.1f);
-            frame.beam=vec4(beam,i<2?0.f:1.f);
+            frame.beam=vec4(beam,(i==2||i==3)?1.f:0.f);
         }
         for(int k=0;k<4;k++){
             vec2 hub=cars[i].hub(k);
