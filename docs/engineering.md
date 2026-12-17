@@ -2,10 +2,12 @@
 
 ## 動作環境
 
-- Android 8.0（API 26）以上。ターゲットは Android 15（API 35）です。
-- arm64-v8a と x86_64 のライブラリを同じ APK に収録しています。32 ビット専用端末にはインストールできません。
+- Android 17（API 37）以上。最低 API とターゲット API はどちらも 37 です。
+- CPU は arm64-v8a 専用です。Cortex-X4 向けに命令をスケジューリングし、ARM64 の基本命令セットを維持しています。
 - 横画面、マルチタッチ、OpenGL ES 3.0 が必要です。端末の GPU や発熱に応じて描画性能は異なります。
 - サウンドは AAudio で合成します。ネットワークや外部ストレージのアクセス権限は要求しません。
+
+1.5 の検証範囲は[起動と描画の検証記録](release-1.5.md)にまとめています。以下は旧版の記録です。
 
 初期版は Android 9 の x86_64 エミュレーターで配布 APK を起動し、導入部からの操作、採取、荷物の開閉、ランタンの点灯を確認しました。ホーム画面に戻った後でプロセスを終了し、再起動しても場所、所持品、点灯状態が残ることを確認しています。ARM64 版はビルド、署名、パッケージ構成と ELF アラインメントを検査しています。実機でのフレームレート、消費電力、長時間プレイ時の発熱は未測定です。
 
@@ -15,17 +17,17 @@
 
 ## 新規ビルド
 
-Linux x86_64 上で Bash、JDK 17 または 21、Python 3、curl、tar、OpenSSL、zip と Android SDK を用意します。SDK の構成は Platform 35、Build Tools 35.0.0、NDK 27.2.12479018 です。テスト端末を操作する場合は Platform Tools も使います。
+Linux x86_64 上で Bash、JDK 17 または 21、Python 3、curl、tar、OpenSSL、zip と Android SDK を用意します。SDK の構成は Platform 37.2、Build Tools 37.0.0、NDK 30.0.16248370 です。テスト端末を操作する場合は Platform Tools も使います。
 
 ```bash
 git clone --branch main --single-branch https://github.com/sc8z35a-collab/saikotou-Forest.git
 cd saikotou-Forest
 export ANDROID_HOME=/path/to/android-sdk
-export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
 tools/build-android.sh
 ```
 
-生成物は `.build/android/bin/Saikotou-Forest.apk` に出力されます。素材はすでに `assets/` にあるので元の ZIP は不要です。GLM 1.0.1 は初回に SHA-256 を照合してダウンロードします。手元にある場合は `GLM_ROOT` を `glm/glm.hpp` が見えるディレクトリに設定します。プラットフォームやツールの配置が標準と異なる場合、`ANDROID_JAR` と `BT` でパスを指定できます。
+生成物は `.build/android/bin/Saikotou-Forest.apk` に出力されます。素材はすでに `assets/` にあるので元の ZIP は不要です。GLM 1.0.1 と D8（R8 9.6.3）は初回に SHA-256 を照合してダウンロードします。手元にある場合は `GLM_ROOT` を `glm/glm.hpp` が見えるディレクトリに設定します。プラットフォームやツールの配置が標準と異なる場合、`ANDROID_JAR` と `BT` でパスを指定できます。
 
 初回はローカルテスト用の署名鍵を作ります。独自の鍵を使う場合は、リポジトリの外に置いたキーストアとパスワードファイルをそれぞれ `SAIKOTOU_KEYSTORE` と `SAIKOTOU_PASSWORD_FILE` に指定します。パスワードや鍵は共有しないでください。既存のインストールをデータごと更新するには同じ署名鍵が必要です。
 
@@ -36,12 +38,16 @@ tools/build-android.sh
 ```bash
 (cd distribution && sha256sum -c SHA256SUMS)
 apk=distribution/Saikotou-Forest.apk
-"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
-"$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 "$apk"
+"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk"
+"$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 4 "$apk"
 python3 tools/check_apk.py "$apk" --ndk "$ANDROID_NDK_HOME"
 ```
 
-`check_apk.py` は両 ABI の ELF64 ヘッダー、16 KB ページ境界、非圧縮のネイティブライブラリ、ファイルの重複、CRC、ゲーム用アセットの内容を確認します。`--ndk` を指定すると Android 8.0（API 26）のシステムライブラリに必要な関数があるか、Activity のネイティブメソッドに対応する JNI 関数があるかも検査します。配布 APK と同じ版のソースで実行してください。
+`check_apk.py` はARM64 の ELF64 ヘッダー、16 KB ページ境界、非圧縮のネイティブライブラリ、ファイルの重複、CRC、ゲーム用アセットの内容を確認します。`--ndk` を指定すると Android 17（API 37）のシステムライブラリに必要な関数があるか、Activity のネイティブメソッドに対応する JNI 関数があるかも検査します。配布 APK と同じ版のソースで実行してください。
+
+## ARM64 の起動テスト
+
+Linux に qemu-user を用意して、上記 APK のビルド直後に `tools/test-android-start.sh` を実行します。実際にリンクした ARM64 オブジェクトを使い、地形と建物の生成、照明データの読込、漂着シーンから操作への切り替え、荷物を開く動作を検査します。ストレージはテスト用に差し替えています。Android の Activity、音声デバイス、GPU はこのテストの対象外です。
 
 ## ゲームの自動テスト
 

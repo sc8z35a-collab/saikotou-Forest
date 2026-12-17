@@ -2,6 +2,7 @@
 // by the phone. The game state outlives each newly created EGL context.
 #include "host.hpp"
 #include "simulation.hpp"
+#include "../android/FrameBudget.hpp"
 
 using namespace isle;
 
@@ -37,17 +38,38 @@ void checkImage(int w,int h) {
 }
 
 int main() try {
+    FrameBudget load;
+    load.reset(2772,1280,8192,true,false,false);
+    require(load.scale==1 && load.quality==2,"F7 native resolution");
+    auto run=[&](int frames,float hz,int heat){
+        for(int i=0;i<frames;++i)load.update(1.f/hz,heat);
+    };
+    run(120,120,0);
+    require(load.scale==1,"120 Hz regression");
+    run(30,60,2);
+    require(load.scale<=.82f,"moderate thermal cap");
+    run(60,60,3);
+    require(load.scale<=.63f&&load.quality==1,"thermal protection");
+    run(900,60,0);
+    require(load.scale==1&&load.quality==2,"thermal recovery");
+    run(180,24,0);
+    require(load.scale<=.53f&&load.quality==1,"slow frames");
+    load.reset(2772,1280,8192,true,true,false);
+    run(120,120,0);
+    require(load.scale<=.61f&&load.quality==0,"recovery override");
+    logMessage("Frame policy passed: 120/60/24 Hz, thermal limits, recovery");
+
     Storage fs=localDisk("");
     Island map;map.build(fs);
     Simulation g;g.init(map,fs,false);
     for (int i=0;i<24;i++) g.advance(1);
     const vec3 start=g.player();
     for (int quality:{0,1,2}) {
-        Session context(2520,1080);
+        Session context(2772,1280);
         Renderer renderer;renderer.create(fs,map,quality);
-        for (const auto screen:std::array<Screen,6>{{
+        for (const auto screen:std::array<Screen,7>{{
                 {960,480,.76f},{1280,960,1.f},{2400,1080,.52f},
-                {2520,1080,.74f},{1919,899,.89f},{1920,1080,1.f}}}) {
+                {2520,1080,.74f},{1919,899,.89f},{1920,1080,1.f},{2772,1280,quality==0?.61f:1.f}}}) {
             int w=screen.width,h=screen.height;
             // Recover quality as the Android frame timer would after a slow interval.
             if (quality==2) renderer.quality=screen.scale<.61f?1:2;

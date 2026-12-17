@@ -49,7 +49,7 @@ void Lighting::set(float hour,float clouds){
     density=.00193f+.0042f*storm+.0015f*dusk;
 }
 void Renderer::create(const Storage& files,const Island& map,int q){
-    island=&map;quality=q;
+    island=&map;quality=q;readAsset=files.read;
     logMessage("Driver %s / %s",glGetString(GL_VERSION),glGetString(GL_RENDERER));
     glPixelStorei(GL_UNPACK_ALIGNMENT,1);
     glGenVertexArrays(1,&empty);
@@ -69,7 +69,7 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     carDepth.create(files,"car.vert","depth.frag");
     appleCoat.create(files,"ringo.vert","ringo.frag");
     appleDepth.create(files,"ringo.vert","depth.frag");
-    for(int k=0;k<ringo::Count;k++)for(int i=0;i<2;i++)walkers[k][i].load(ringo::body(i==1,k));
+
     {
         auto people=files.image("world/michael.webp");
         traveller.load(people.w,people.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,people.rgba.data(),true,false,true);
@@ -103,13 +103,6 @@ void Renderer::create(const Storage& files,const Island& map,int q){
         plates.load(img.w,img.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,img.rgba.data(),true,false,true);
     }
     glCheck("programs");
-    for(int id=0;id<int(cars.size());++id)for(int lod=0;lod<2;++lod){
-        auto a=makeCar(id,lod!=0);
-        auto& gpu=motors[id][lod];
-        gpu.coach.load(a.coach);gpu.windows.load(a.windows);gpu.wheel.load(a.wheel);
-        gpu.lamps.load(a.lamps);gpu.driver.load(a.driver);
-        gpu.helm.load(a.helm);gpu.pivot=a.pivot;
-    }
     auto sheet=[&](Texture& tex,const string& name){
         Image img=files.image("cars/"+name+".webp");
         require(img.w==(name=="light"?2048:1024)&&img.h==img.w,"Invalid car atlas");
@@ -202,33 +195,28 @@ void Renderer::create(const Storage& files,const Island& map,int q){
         const auto& v=map.fleet[id];
         if(id!=v.site.variant)continue;
         auto& gpu=vessels[id];
-        gpu.outside.load(v.geo.solid);
-        if(v.geo.solid.indices.size()>14500)gpu.distant.load(yard::skyline(v.geo.solid,id));
         gpu.levels.resize(v.storeys.size());
         gpu.pieces.resize(v.pieces.size());
-        for(auto& c:v.cabins){
-            auto& cab=vertical[c.serial];
-            cab.car.load(c.car);
-            for(int k=0;k<2;k++)cab.leaves[k].load(c.leaves[k]);
-        }
-        gpu.cabin.load(v.cabin);
-        gpu.glass.load(v.glass);
-        if(id==dragonId){
-            boardingSteps.load(v.geo.leaf);
-            seaGates.load(v.gates);
-        }
-        auto field=v.grid();
-        auto bytes=files.read(Vessel::lightFile(id));
-        ambient.resize(field.count()*3);
-        uLongf len=ambient.size();
-        require(uncompress(ambient.data(),&len,bytes.data(),bytes.size())==Z_OK&&len==ambient.size(),"Vessel lighting");
-        gpu.light.setup(GL_TEXTURE_3D);
-        glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
-        glTexImage3D(GL_TEXTURE_3D,0,GL_RGB8,field.size.x,field.size.y,field.size.z,0,GL_RGB,GL_UNSIGNED_BYTE,ambient.data());
     }
     int pixels=q==2?2048:q==1?1536:768;
     shade.init(pixels,pixels,true);
     glCheck("model buffers");
+}
+// Bind on the first visible pass. The asset reader owns no JNI local
+// references, so restored contexts can reload only the volumes they need.
+void Renderer::bindCabinLight(int id){
+    auto& light=vessels[id].light;
+    if(light.id){light.bind(13);return;}
+    auto field=world().fleet[id].grid();
+    auto bytes=readAsset(Vessel::lightFile(id));
+    Bytes ambient(field.count()*3);
+    uLongf len=ambient.size();
+    require(uncompress(ambient.data(),&len,bytes.data(),bytes.size())==Z_OK&&len==ambient.size(),"Vessel lighting");
+    glActiveTexture(GL_TEXTURE13);
+    light.setup(GL_TEXTURE_3D);
+    glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
+    glTexImage3D(GL_TEXTURE_3D,0,GL_RGB8,field.size.x,field.size.y,field.size.z,0,GL_RGB,GL_UNSIGNED_BYTE,ambient.data());
+    glCheck("cabin light");
 }
 void Renderer::resize(int w,int h,float resolution){
     if(!w||!h)return;
@@ -446,7 +434,10 @@ void Renderer::drawWalkers(const Frame& f,bool depth){
         }
         p.matrices("uJoints[0]",ringo::JointCount,pose.joint.data());
         if(!depth)p.set("uWalker",k);
-        walkers[k][range>(quality==0?6.5f:13.f)*ringo::stature[k]].draw(stats);
+        bool distant=range>(quality==0?6.5f:13.f)*ringo::stature[k];
+        auto& body=walkers[k][distant];
+        if(!body.resident())body.load(ringo::body(distant,k));
+        body.draw(stats);
     }
 }
 void Renderer::drawVessels(const Frame& f,bool depth,bool glass){
@@ -486,21 +477,34 @@ void Renderer::drawVessels(const Frame& f,bool depth,bool glass){
             p.set("uHull",vec4(origin,float(id)));
             p.set("uRoomScale",vec3(1)/grid.meters());p.set("uRoomOrigin",offset.global(grid.origin));
             p.set("uRoomAxis",vec2(cos(offset.yaw),sin(offset.yaw)));
-            p.set("uAboard",1.f);g.light.bind(13);
+            p.set("uAboard",1.f);bindCabinLight(id);
         }
         if(!v.cabins.empty()||!v.storeys.empty())drawLevels(v,g,f,glass,depth);
-        if(glass){g.glass.draw(stats,transform);continue;}
+        if(glass){
+            if(!g.glass.resident())g.glass.load(v.glass);
+            g.glass.draw(stats,transform);continue;
+        }
         float switchover=(id==quayId||id==0?93.f:id==arcId?189.f:id==towerId?109.f:id>=firstModern?67.f:37.f);
         if(depth)switchover*=.663f;
         if(quality==0)switchover*=.772f;
-        if(v.geo.solid.indices.size()>14500&&d>switchover)g.distant.draw(stats,transform);
-        else g.outside.draw(stats,transform);
+        if(v.geo.solid.indices.size()>14500&&d>switchover){
+            if(!g.distant.resident())g.distant.load(yard::skyline(v.geo.solid,id));
+            g.distant.draw(stats,transform);
+        }else{
+            if(!g.outside.resident())g.outside.load(v.geo.solid);
+            g.outside.draw(stats,transform);
+        }
         if(id==dragonId){
             bool closeGates=f.navigation.altitude>.31f||abs(f.wake)>.31f;
-            (closeGates?seaGates:boardingSteps).draw(stats,transform);
+            auto& gate=closeGates?seaGates:boardingSteps;
+            if(!gate.resident())gate.load(closeGates?v.gates:v.geo.leaf);
+            gate.draw(stats,transform);
         }
         float close=id==0||id==quayId?111.f:id<firstModern?29.f:65.f;
-        if(d<close&&(id||fr.visible(origin+vec3(0,5.7f,20.248f),22.57f)))g.cabin.draw(stats,transform);
+        if(d<close&&(id||fr.visible(origin+vec3(0,5.7f,20.248f),22.57f))){
+            if(!g.cabin.resident())g.cabin.load(v.cabin);
+            g.cabin.draw(stats,transform);
+        }
     }
     if(!depth&&started){
         if(interiorVessel>=0)vessels[interiorVessel].light.bind(13);
@@ -530,7 +534,14 @@ void Renderer::drawCars(const Frame& f,bool depth,bool glass){
             }
             started=true;
         }
-        auto& g=motors[id][d>(quality==0?14.f:27.f)?1:0];
+        bool distant=d>(quality==0?14.f:27.f);
+        auto& g=motors[id][distant];
+        if(!g.ready){
+            auto a=makeCar(id,distant);
+            g.coach.load(a.coach);g.windows.load(a.windows);g.wheel.load(a.wheel);
+            g.lamps.load(a.lamps);g.driver.load(a.driver);
+            g.helm.load(a.helm);g.pivot=a.pivot;g.ready=true;
+        }
         if(!depth){
             ((id==2||id==3)?conceptDetails:detail).bind(14);
             p.set("uVehicle",vec4(id,pose.lights?1:0,pose.braking?1:0,pose.reversing?1:0));
@@ -597,6 +608,24 @@ void Renderer::atmosphere(const Frame& f){
 void Renderer::render(const Frame& f){
     if(!scene.fbo)return;
     stats={};serial++;
+    // Release distant districts even when frustum culling skips drawLevels.
+    // Leave enough hysteresis to turn around without re-uploading everything.
+    if(serial%120==0){
+        for(int i=0;i<int(world().fleet.size());++i){
+            auto& v=world().fleet[i];auto& g=vessels[i];
+            if(i!=v.site.variant)continue;
+            float d=distance(f.view.eye,f.navigation.offset(i).global(v.center()));
+            if(d>v.radius()+160.f){
+                g.cabin.destroy();g.outside.destroy();
+                for(auto& b:g.levels)if(b.active)b.destroy();
+                for(auto& b:g.pieces)if(b.active)b.destroy();
+                for(auto& c:v.cabins)vertical[c.serial].destroy();
+            }
+            if(d>v.radius()+2000.f){g.light.destroy();g.distant.destroy();g.glass.destroy();}
+        }
+        for(int i=0;i<int(cars.size());++i)
+            if(f.showCars&&distance(f.view.eye,f.vehicles[i].center())>74.f)motors[i][0].destroy();
+    }
     light.set(f.hour,f.storm);
     if(f.inside){
         // Interior exposure adapts to shade without brightening the actual sky.
@@ -640,9 +669,10 @@ void Renderer::render(const Frame& f){
             bestAmbient=rank;
             roomStart=offset.global(grid.origin);roomScale=vec3(1)/grid.meters();
             roomAxis={cos(offset.yaw),sin(offset.yaw)};
-            vessels[i].light.bind(13);interiorVessel=i;
+            interiorVessel=i;
         }
     }
+    if(interiorVessel>=0)bindCabinLight(interiorVessel);
     glDisable(GL_BLEND);glDisable(GL_CULL_FACE);glEnable(GL_DEPTH_TEST);glDepthMask(GL_TRUE);glDepthFunc(GL_LESS);
     shade.bind();
     glClear(GL_DEPTH_BUFFER_BIT);
