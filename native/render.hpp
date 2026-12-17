@@ -81,6 +81,8 @@ struct Renderer{
             levels.clear();pieces.clear();
         }
     } vessels[fleetSize];
+    std::function<Bytes(const string&)> readAsset;
+    void bindCabinLight(int id);
     Program finishCoat;
     Texture maritimeProbe,residentialProbe;
     void drawLevels(const Vessel& v,VesselBatches& g,const Frame& f,bool glass,bool depth);
@@ -114,8 +116,9 @@ struct Renderer{
     GpuModel homes[sites.size()],ruins[2];
     struct CarBatches {
         GpuBatch coach,windows,wheel,lamps,driver,helm;
+        bool ready=false;
         vec3 pivot{0};
-        void destroy(){coach.destroy();windows.destroy();wheel.destroy();lamps.destroy();driver.destroy();helm.destroy();}
+        void destroy(){ready=false;coach.destroy();windows.destroy();wheel.destroy();lamps.destroy();driver.destroy();helm.destroy();}
     } motors[cars.size()][2];
     Program appleCoat,appleDepth;
     Texture traveller;

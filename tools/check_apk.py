@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_STORED
 
 root = Path(__file__).resolve().parents[1]
-abis = {'arm64-v8a': 183, 'x86_64': 62}
+abis = {'arm64-v8a': 183}
 page = 16384
 
 
@@ -37,11 +37,11 @@ def elf(data, arch):
     print(arch, loads, 'loadable segments aligned to 16 KB')
 
 
-def check_android_8(ndk, arch, library):
+def check_android_17(ndk, arch, library):
     """Use the minimum API's link-time stubs, without executing the library."""
     tools = ndk/'toolchains/llvm/prebuilt/linux-x86_64'
-    target = {'arm64-v8a': 'aarch64-linux-android', 'x86_64': 'x86_64-linux-android'}[arch]
-    syslibs = tools/'sysroot/usr/lib'/target/'26'
+    target = 'aarch64-linux-android'
+    syslibs = tools/'sysroot/usr/lib'/target/'37'
 
     def llvm(tool, *args):
         return check_output([tools/'bin'/tool, *args], text=True)
@@ -61,14 +61,14 @@ def check_android_8(ndk, arch, library):
     available = set()
     for name in needed:
         check(re.fullmatch(r'lib[\w.+-]+\.so', name) and (syslibs/name).is_file(),
-              'Missing API 26 dependency '+name)
+              'Missing API 37 dependency '+name)
         available.update(symbols(syslibs/name, True))
-    check(imports <= available, 'Unresolved API 26 imports '+str(sorted(imports-available)))
+    check(imports <= available, 'Unresolved API 37 imports '+str(sorted(imports-available)))
     source = (root/'android/src/jp/saikotou/forest/IslandActivity.java').read_text(encoding='utf-8')
     natives = re.findall(r'private static native \w+ (\w+)\(', source)
     required = {'Java_jp_saikotou_forest_IslandActivity_'+name for name in natives}
     check(required and required <= exports, 'Missing JNI entry '+str(sorted(required-exports)))
-    print(arch, len(imports), 'imports present in API 26,', len(required), 'JNI entry points')
+    print(arch, len(imports), 'imports present in API 37,', len(required), 'JNI entry points')
 
 
 def inspect(path, ndk=None):
@@ -95,7 +95,7 @@ def inspect(path, ndk=None):
             library = apk.read(name)
             elf(library, libs[name])
             if ndk:
-                check_android_8(ndk, libs[name], library)
+                check_android_17(ndk, libs[name], library)
         check(apk.testzip() is None, 'APK checksum mismatch')
         print(len(expected), 'assets verified against the source tree')
 
@@ -103,6 +103,6 @@ def inspect(path, ndk=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('apk', type=Path)
-    parser.add_argument('--ndk', type=Path, help='Linux NDK directory for API 26 and JNI checks')
+    parser.add_argument('--ndk', type=Path, help='Linux NDK directory for API 37 and JNI checks')
     args = parser.parse_args()
     inspect(args.apk, args.ndk)

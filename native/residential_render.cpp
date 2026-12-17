@@ -105,13 +105,18 @@ void Renderer::drawLevels(const Vessel& v,VesselBatches& g,const Frame& f,bool g
         if(complex&&distance(plane(from),h.at)>51.f)continue;
         auto& l=f.navigation.lifts[cabin.serial];
         auto& gpu=vertical[cabin.serial];
-        if(abs(from.y-l.y)<10.f)gpu.car.draw(stats,Instance(up*l.y));
+        if(abs(from.y-l.y)<10.f){
+            if(!gpu.car.resident())gpu.car.load(cabin.car);
+            gpu.car.draw(stats,Instance(up*l.y));
+        }
         for(int j=0;j<2;j++){
             vector<Instance> instances;
             for(int k=0;k<h.stops;k++){
                 if(abs(from.y-h.level(k))>10.f)continue;
                 instances.emplace_back(vec3((j?1:-1)*h.gap*l.open(k),h.level(k),0));
             }
+            if(instances.empty())continue;
+            if(!gpu.leaves[j].resident())gpu.leaves[j].load(cabin.leaves[j]);
             gpu.leaves[j].draw(stats,instances);
         }
     }

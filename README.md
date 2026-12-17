@@ -2,9 +2,9 @@
 
 波打ち際で目を覚ます。振り返ると、砂に乗り上げた舟がある。
 
-[Android 1.4 をダウンロード](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/main/distribution/Saikotou-Forest.apk)　·　[SHA-256](distribution/SHA256SUMS)
+[Android 版 1.5 をダウンロード](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/main/distribution/Saikotou-Forest.apk)　·　[SHA-256](distribution/SHA256SUMS)
 
-[1.4 の実装一覧とゲーム画面](docs/release-1.4.md)　·　[地下研究所の設計図](docs/plans/Research-Station.pdf)
+[1.5 の変更点と起動時の対処](docs/release-1.5.md)　·　[1.4 の実装一覧とゲーム画面](docs/release-1.4.md)　·　[地下研究所の設計図](docs/plans/Research-Station.pdf)
 
 [漂着シーン（24 秒）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/main/docs/arrival.mp4)　·　[浜から木造家屋の中へ（24 秒）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/main/docs/walk.mp4)
 
@@ -14,9 +14,11 @@
 
 幅 1 km、南北 2.8 km の島で、漂流者の肩越しに森や海岸を歩く一人用のサバイバルゲームです。行き先やクリア条件は決まっていません。初回はタイトル画面や操作説明を挟まず、海上から始まります。
 
-**Android 8.0 以上、64 ビットの ARM または x86、OpenGL ES 3.0 に対応する端末**で遊べます。横画面の全画面表示で、初回からオフラインで動きます。画面の解像度と端末の負荷に応じて描画の細かさが変わります。
+**Android 17（API 37）以上、ARM64、OpenGL ES 3.0 に対応する端末**で遊べます。横画面の全画面表示で、初回からオフラインで動きます。画面の解像度と端末の負荷に応じて描画の細かさが変わります。
 
-APK を端末に保存して開き、Android のインストール画面に従ってください。配布用に署名した APK です。プレイの状態は端末内に自動保存されます。アンインストールすると記録も消えます。
+POCO F7 ではゲーム画面を最大 2772 × 1280 で描画し、画面に最大 120 Hz を要求します。実際のフレームレートは処理負荷、発熱、OS 設定で変わります。
+
+旧版を使っている場合はそのまま上書き更新してください。APK を端末に保存して開き、Android のインストール画面に従ってください。配布用に署名した APK です。プレイの状態は端末内に自動保存されます。アンインストールすると記録も消えます。
 
 ![浜辺に立つ漂流者とヤシの木](docs/screens/grove.jpg)
 

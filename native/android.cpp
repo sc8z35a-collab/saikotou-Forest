@@ -1,6 +1,8 @@
 #include "audio.hpp"
 #include <android/asset_manager_jni.h>
 #include <android/bitmap.h>
+#include <android/imagedecoder.h>
+#include "../android/FrameBudget.hpp"
 #include <android/log.h>
 #include <aaudio/AAudio.h>
 #include <jni.h>
@@ -15,8 +17,6 @@ void logMessage(const char* pattern,...){
 
 struct Phone {
     jobject assets=nullptr;
-    jclass activity=nullptr;
-    jmethodID decoder=nullptr,recycle=nullptr;
     AAssetManager* manager=nullptr;
     Storage fs;
     Island map;
@@ -29,9 +29,15 @@ struct Phone {
     bool soundTried=false;
     int w=0,h=0;
     int64_t lastTime=0;
-    float avg=1.f/40.f,cap=1.f;
-    bool software=false;
-    int frames=0;
+    FrameBudget budget;
+    bool fast=false,software=false,recovery=false;
+    char error[512]={};
+    void fail(const char* message){
+        failed=true;
+        snprintf(error,sizeof(error),"%s",message);
+        for(char& c:error)if(static_cast<unsigned char>(c)>126)c='?';
+        logMessage("Engine error: %s",error);
+    }
     void stopSound(){
         if(output){AAudioStream_requestStop(output);AAudioStream_close(output);output=nullptr;}
         soundTried=false;reconnect.store(false);
@@ -43,6 +49,7 @@ struct Phone {
         AAudioStreamBuilder* builder=nullptr;
         if(AAudio_createStreamBuilder(&builder)!=AAUDIO_OK)return;
         AAudioStreamBuilder_setDirection(builder,AAUDIO_DIRECTION_OUTPUT);
+        AAudioStreamBuilder_setUsage(builder,AAUDIO_USAGE_GAME);
         AAudioStreamBuilder_setFormat(builder,AAUDIO_FORMAT_PCM_FLOAT);
         AAudioStreamBuilder_setChannelCount(builder,2);
         // Environmental sound tolerates a longer buffer. Keep the number of
@@ -65,45 +72,62 @@ struct Phone {
             logMessage("Sound could not start");
         }
     }
-    void init(JNIEnv* env,jclass cls,jobject a,jstring path){
-        assets=env->NewGlobalRef(a);activity=(jclass)env->NewGlobalRef(cls);
+    void init(JNIEnv* env,jobject a,jstring path){
+        assets=env->NewGlobalRef(a);
+        require(assets!=nullptr,"Asset reference");
         manager=AAssetManager_fromJava(env,a);
-        decoder=env->GetStaticMethodID(activity,"decode","(Landroid/content/res/AssetManager;Ljava/lang/String;)Landroid/graphics/Bitmap;");
-        jclass bitmap=env->FindClass("android/graphics/Bitmap");
-        recycle=env->GetMethodID(bitmap,"recycle","()V");
-        env->DeleteLocalRef(bitmap);
-        auto dir=env->GetStringUTFChars(path,nullptr);fs.saveDir=dir;env->ReleaseStringUTFChars(path,dir);
+        require(manager!=nullptr,"Asset manager");
+        auto dir=env->GetStringUTFChars(path,nullptr);
+        require(dir!=nullptr,"Save path");
+        try { fs.saveDir=dir; }
+        catch(...){env->ReleaseStringUTFChars(path,dir);throw;}
+        env->ReleaseStringUTFChars(path,dir);
         fs.read=[this](const string& name){
-            AAsset* f=AAssetManager_open(manager,name.c_str(),AASSET_MODE_STREAMING);
-            require(f!=nullptr,"Missing asset "+name);
-            Bytes bytes(AAsset_getLength(f));
+            auto f=asset(name);
+            Bytes bytes(AAsset_getLength64(f.get()));
             size_t n=0;
             while(n<bytes.size()){
-                int len=AAsset_read(f,bytes.data()+n,bytes.size()-n);
+                int len=AAsset_read(f.get(),bytes.data()+n,bytes.size()-n);
                 if(len<=0)break;
                 n+=len;
             }
-            AAsset_close(f);require(n==bytes.size(),"Incomplete asset "+name);return bytes;
+            require(n==bytes.size(),"Incomplete asset "+name);return bytes;
         };
+        fs.image=[this](const string& name){return decode(name);};
     }
-    Image decode(JNIEnv* env,const string& file){
-        jstring name=env->NewStringUTF(file.c_str());
-        jobject bitmap=env->CallStaticObjectMethod(activity,decoder,assets,name);
-        env->DeleteLocalRef(name);
-        if(env->ExceptionCheck()){env->ExceptionClear();throw std::runtime_error("Decode exception "+file);}
-        require(bitmap,"Decode "+file);
-        AndroidBitmapInfo info{};
-        void* pixels=nullptr;
-        require(AndroidBitmap_getInfo(env,bitmap,&info)==ANDROID_BITMAP_RESULT_SUCCESS&&info.format==ANDROID_BITMAP_FORMAT_RGBA_8888,"Bitmap format "+file);
-        Image img;img.w=info.width;img.h=info.height;img.rgba.resize(img.w*img.h*4);
-        require(AndroidBitmap_lockPixels(env,bitmap,&pixels)==ANDROID_BITMAP_RESULT_SUCCESS,"Bitmap lock "+file);
-        for(int j=0;j<img.h;j++)
-            std::memcpy(img.rgba.data()+j*img.w*4,static_cast<uint8_t*>(pixels)+j*info.stride,img.w*4);
-        AndroidBitmap_unlockPixels(env,bitmap);
-        env->CallVoidMethod(bitmap,recycle);env->DeleteLocalRef(bitmap);
+    using Asset=std::unique_ptr<AAsset,decltype(&AAsset_close)>;
+    Asset asset(const string& file){
+        Asset f(AAssetManager_open(manager,file.c_str(),AASSET_MODE_RANDOM),AAsset_close);
+        require(f!=nullptr,"Missing asset "+file);
+        return f;
+    }
+    // Decode into the final premultiplied texture buffer. No Bitmap, locked
+    // Java pixel storage or second large copy survives an upload.
+    Image decode(const string& file){
+        auto f=asset(file);
+        AImageDecoder* raw=nullptr;
+        int status=AImageDecoder_createFromAAsset(f.get(),&raw);
+        std::unique_ptr<AImageDecoder,decltype(&AImageDecoder_delete)> image(raw,AImageDecoder_delete);
+        require(status==ANDROID_IMAGE_DECODER_SUCCESS&&raw,"Image header "+file);
+        const auto* info=AImageDecoder_getHeaderInfo(raw);
+        Image img;
+        img.w=AImageDecoderHeaderInfo_getWidth(info);
+        img.h=AImageDecoderHeaderInfo_getHeight(info);
+        require(img.w>0&&img.h>0&&img.w<=8192&&img.h<=8192,"Image size "+file);
+        require(AImageDecoder_setAndroidBitmapFormat(raw,ANDROID_BITMAP_FORMAT_RGBA_8888)==0,"Image format "+file);
+        img.rgba.resize(size_t(img.w)*img.h*4);
+        status=AImageDecoder_decodeImage(raw,img.rgba.data(),img.w*4,img.rgba.size());
+        require(status==ANDROID_IMAGE_DECODER_SUCCESS,"Decode "+file+" ("+std::to_string(status)+")");
         return img;
     }
-    void setup(JNIEnv* env){
+    void setup(bool safe,bool poco){
+        recovery=safe;
+        const auto* renderer=glGetString(GL_RENDERER);
+        require(renderer!=nullptr,"No EGL context");
+        const string driver(reinterpret_cast<const char*>(renderer));
+        software=driver.find("SwiftShader")!=string::npos||driver.find("Emulator")!=string::npos||driver.find("llvmpipe")!=string::npos;
+        fast=!software&&(poco||(driver.find("Adreno")!=string::npos&&driver.find("825")!=string::npos));
+        logMessage("GPU %s, F7 profile %d, recovery %d",driver.c_str(),fast,recovery);
         if(!ready){
             map.build(fs);sim.init(map,fs);
             sim.sound=[this](Sound s){if(output)mixer.play(s);};
@@ -111,44 +135,29 @@ struct Phone {
         }
         // Called for a new EGL context, including after an Android context loss.
         graphics=std::make_unique<Renderer>();
-        Storage loading=fs;
-        loading.image=[this,env](const string& name){return decode(env,name);};
-        const string driver=(const char*)glGetString(GL_RENDERER);
-        software=driver.find("SwiftShader")!=string::npos||driver.find("Emulator")!=string::npos||driver.find("llvmpipe")!=string::npos;
-        graphics->create(loading,map,software?0:2);
+        graphics->create(fs,map,(software||recovery)?0:2);
         lastTime=0;
     }
     void viewport(int width,int height){
         if(!graphics||width<=0||height<=0)return;
         w=width;h=height;
         sim.aspect=float(w)/h;
-        GLint limit;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&limit);
-        cap=min(1.f,min(float(limit)/max(w,h),sqrt(2400000.f/float(w*h))));
-        if(software)cap=min(cap,.76f);
-        avg=1.f/40.f;frames=0;
-        graphics->resize(w,h,cap);
+        GLint limit=0;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&limit);
+        require(limit>0,"Texture size query");
+        budget.reset(w,h,limit,fast,recovery,software);
+        graphics->resize(w,h,budget.scale);
         glCheck("viewport");
-        logMessage("Ready %dx%d, render %.2f, intro %.2f",w,h,cap,sim.intro);
+        logMessage("Ready %dx%d, render %.2f, intro %.2f",w,h,budget.scale,sim.intro);
     }
-    void frame(int64_t now,bool audible){
+    void frame(int64_t now,bool audible,int heat){
         if(!graphics||!w||!h)return;
-        if(audible)sound();
+        if(audible&&graphics->serial>=3&&!recovery)sound();
         else if(soundTried)stopSound();
         float dt=lastTime?(now-lastTime)*1e-9f:1.f/60;
         lastTime=now;
-        if(dt>.0f&&!software){
-            // Include sustained slow frames, but never treat an app resume as
-            // a hardware measurement. Leave the overlay at native resolution.
-            avg=mix(avg,min(dt,.115f),.061f);
-            if(++frames%45==0){
-                float scale=graphics->scale;
-                if(avg>.037f)scale=max(min(cap,.52f),scale-(avg>.057f?.124f:.064f));
-                else if(avg<.024f)scale=min(cap,scale+.037f);
-                if(graphics->quality==2&&avg>.048f&&scale<.61f)graphics->quality=1;
-                else if(graphics->quality==1&&avg<.026f&&scale>=min(.82f,cap))graphics->quality=2;
-                if(abs(scale-graphics->scale)>.02f)graphics->resize(w,h,scale);
-            }
-        }
+        if(graphics->serial>6&&budget.update(dt,heat))
+            graphics->resize(w,h,budget.scale);
+        graphics->quality=budget.quality;
         sim.advance(min(dt,sim.intro<Simulation::duration?(software?.50f:.22f):.092f));
         sim.makeFrame();mixer.update(sim);graphics->render(sim.frame);
     }
@@ -156,32 +165,58 @@ struct Phone {
 } // namespace isle
 using namespace isle;
 #define NATIVE(NAME) Java_jp_saikotou_forest_IslandActivity_##NAME
-#define TRY_CALL(CALL) Phone* p=reinterpret_cast<Phone*>(ptr); if(!p||p->failed)return; try { CALL; } catch(const std::exception& e){p->failed=true;logMessage("Error: %s",e.what());}
-extern "C" JNIEXPORT jlong JNICALL NATIVE(open)(JNIEnv* env,jclass cls,jobject assets,jstring path){
-    auto phone=std::make_unique<Phone>();phone->init(env,cls,assets,path);return reinterpret_cast<jlong>(phone.release());
+template<class Action> static void guarded(Phone* p,Action run) noexcept {
+    if(!p||p->failed)return;
+    try {run();}
+    catch(const std::exception& e){p->fail(e.what());}
+    catch(...){p->fail("Unknown native error");}
 }
-extern "C" JNIEXPORT void JNICALL NATIVE(surface)(JNIEnv* env,jclass,jlong ptr){
-    TRY_CALL(p->setup(env))
+extern "C" JNIEXPORT jlong JNICALL NATIVE(open)(JNIEnv* env,jclass,jobject assets,jstring path){
+    std::unique_ptr<Phone> phone;
+    try {
+        phone=std::make_unique<Phone>();
+        phone->init(env,assets,path);
+        return reinterpret_cast<jlong>(phone.release());
+    }catch(...){
+        if(phone&&phone->assets)env->DeleteGlobalRef(phone->assets);
+        logMessage("Native initialization failed");
+        return 0;
+    }
+}
+extern "C" JNIEXPORT void JNICALL NATIVE(surface)(JNIEnv*,jclass,jlong ptr,jboolean safe,jboolean poco){
+    auto* p=reinterpret_cast<Phone*>(ptr);
+    guarded(p,[&]{p->setup(safe==JNI_TRUE,poco==JNI_TRUE);});
 }
 extern "C" JNIEXPORT void JNICALL NATIVE(resize)(JNIEnv*,jclass,jlong ptr,jint w,jint h){
-    TRY_CALL(p->viewport(w,h))
-}
-extern "C" JNIEXPORT jint JNICALL NATIVE(render)(JNIEnv*,jclass,jlong ptr,jlong time,jboolean audible){
     auto* p=reinterpret_cast<Phone*>(ptr);
-    if(!p||p->failed)return -1;
-    try{p->frame(time,audible==JNI_TRUE);return p->sim.inventory?1:0;}
-    catch(const std::exception& e){p->failed=true;logMessage("Frame failed: %s",e.what());return -1;}
+    guarded(p,[&]{p->viewport(w,h);});
+}
+extern "C" JNIEXPORT jint JNICALL NATIVE(render)(JNIEnv*,jclass,jlong ptr,jlong time,jboolean audible,jint heat){
+    auto* p=reinterpret_cast<Phone*>(ptr);
+    guarded(p,[&]{p->frame(time,audible==JNI_TRUE,heat);});
+    return !p||p->failed?-1:(p->sim.inventory?1:0);
+}
+extern "C" JNIEXPORT jstring JNICALL NATIVE(failure)(JNIEnv* env,jclass,jlong ptr){
+    auto* p=reinterpret_cast<Phone*>(ptr);
+    return env->NewStringUTF(p?p->error:"No engine");
 }
 extern "C" JNIEXPORT void JNICALL NATIVE(touch)(JNIEnv*,jclass,jlong ptr,jint action,jint id,jfloat x,jfloat y){
-    TRY_CALL(if(!p->ready)return; if(action==4){if(p->sim.inventory)p->sim.togglePack();}else p->sim.touch(action,id,x,y))
+    auto* p=reinterpret_cast<Phone*>(ptr);
+    guarded(p,[&]{
+        if(!p->ready)return;
+        if(action==4){if(p->sim.inventory)p->sim.togglePack();}
+        else p->sim.touch(action,id,x,y);
+    });
 }
 extern "C" JNIEXPORT void JNICALL NATIVE(pause)(JNIEnv*,jclass,jlong ptr){
     auto* p=reinterpret_cast<Phone*>(ptr);if(!p)return;
     p->stopSound();
-    if(p->ready){p->sim.store();p->sim.clearTouches();}
-    p->lastTime=0;
+    guarded(p,[&]{
+        if(p->ready){p->sim.store();p->sim.clearTouches();}
+        p->lastTime=0;p->budget.clear();
+    });
 }
 extern "C" JNIEXPORT void JNICALL NATIVE(close)(JNIEnv* env,jclass,jlong ptr){
     std::unique_ptr<Phone> p(reinterpret_cast<Phone*>(ptr));if(!p)return;
-    p->stopSound();env->DeleteGlobalRef(p->activity);env->DeleteGlobalRef(p->assets);
+    p->stopSound();env->DeleteGlobalRef(p->assets);
 }

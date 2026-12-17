@@ -67,6 +67,8 @@ public:
 class GpuBatch{
     GLuint vao=0,vbo=0,ibo=0,inst=0,lightmap=0;
     GLsizei count=0;
+    mutable Instance previous;
+    mutable bool single=false;
     void allocate(){
         glGenVertexArrays(1,&vao);glBindVertexArray(vao);
         glGenBuffers(1,&vbo);glBindBuffer(GL_ARRAY_BUFFER,vbo);
@@ -85,6 +87,7 @@ class GpuBatch{
         attr(5,4,GL_FLOAT,sizeof(Instance),offsetof(Instance,size),1);
     }
 public:
+    bool resident()const{return vao!=0;}
     void load(const Batch& g,bool stream=false){
         count=GLsizei(g.indices.size());if(!count)return;
         if(!vao)allocate();
@@ -104,8 +107,15 @@ public:
     }
     void draw(Counters& stat,const Instance* m,int n)const{
         if(!count||!n)return;
-        glBindVertexArray(vao);glBindBuffer(GL_ARRAY_BUFFER,inst);
-        glBufferData(GL_ARRAY_BUFFER,sizeof(Instance)*n,m,GL_STREAM_DRAW);
+        glBindVertexArray(vao);
+        // A fixed house, a parked vessel or an articulated mesh normally uses
+        // the same transform for both passes and across subsequent frames.
+        if(!single||n!=1||previous.origin!=m->origin||previous.size!=m->size){
+            glBindBuffer(GL_ARRAY_BUFFER,inst);
+            glBufferData(GL_ARRAY_BUFFER,sizeof(Instance)*n,m,GL_STREAM_DRAW);
+            single=n==1;
+            if(single)previous=*m;
+        }
         glDrawElementsInstanced(GL_TRIANGLES,count,GL_UNSIGNED_INT,nullptr,n);
         stat.draws++;stat.instances+=n;stat.triangles+=n*(count/3);
     }
@@ -113,7 +123,7 @@ public:
     void draw(Counters& stat,Instance m=Instance())const{draw(stat,&m,1);}
     void destroy(){
         if(vao){glDeleteVertexArrays(1,&vao);GLuint v[]={vbo,ibo,inst,lightmap};glDeleteBuffers(4,v);}
-        vao=vbo=ibo=inst=lightmap=0;
+        vao=vbo=ibo=inst=lightmap=0;count=0;single=false;
     }
 };
 struct GpuModel{
