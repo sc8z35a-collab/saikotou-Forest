@@ -64,11 +64,11 @@ struct Renderer{
     struct LiftBatches {
         GpuBatch car,leaves[2];
         void destroy(){car.destroy();for(auto& door:leaves)door.destroy();}
-    } vertical[3];
+    } vertical[liftCount];
     struct FloorBatches {
-        GpuBatch solid,glass;
+        GpuBatch solid,glass,reduced;
         bool active=false;
-        void destroy(){solid.destroy();glass.destroy();active=false;}
+        void destroy(){solid.destroy();glass.destroy();reduced.destroy();active=false;}
     };
     struct VesselBatches {
         GpuBatch outside,cabin,glass,distant;
@@ -102,7 +102,7 @@ struct Renderer{
     Texture plates,labFine,labBase,studyScreens;
     void loadMonitors(const Storage& files);
     std::array<GLint,172> labIndex{};
-    Texture modernBase,modernFine,dockLetters;
+    Texture modernBase,modernFine,dockLetters,arcLetters,arcShade;
     std::array<GLint,84> modernIndex{};
     void loadFinishes(const Storage& files,const char* path,Texture& base,Texture& high,
                       GLint* lookup,unsigned layers);

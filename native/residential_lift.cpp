@@ -9,6 +9,7 @@ void buildHoist(Vessel& house,int serial){
     float x=h.x,z=h.z,w=h.gap;
     float lower=h.level(0),upper=h.level(h.stops-1)+2.63f,mid=(lower+upper)*.5f;
     Fitter a(house);
+    bool tall=h.site==arcId;
     // Landing screens run the full shaft height; stop only at real doors.
     a.box(center+vec3(0,mid,-z-.044f),{x*2+.286f,upper-lower,.119f},finish(3,1),white,true);
     for(float s:signs){
@@ -25,6 +26,9 @@ void buildHoist(Vessel& house,int serial){
         float head=k+1==h.stops?upper:h.level(k+1);
         auto door=center+vec3(0,y,z+.106f);
         a.box(door+up*((2.323f+head-y)*.5f),{2*w,head-y-2.323f,.096f},finish(8,3),white);
+        // Tiny landing fittings travel with the storey, leaving just
+        // shaft panels and real openings in the permanent shell.
+        if(tall)a.out=&house.storeys[harukas::index(harukas::banks[h.bank].floor(k))].interior;
         a.box(door+up*2.344f,{2*w+.023f,.072f,.061f},finish(2,0),white);
         a.box(door-up*.02f,{2*w,.04f,.231f},Titanium,steel);
         a.box(door+up*2.283f,{w*1.867f,.016f,.065f},Warm,amber);
@@ -35,7 +39,8 @@ void buildHoist(Vessel& house,int serial){
             a.line(p,p+Z*.029f,.037f,Titanium,steel,10,true);
             a.ring(p+Z*.033f,Z,.029f,.0043f,Warm,amber,10,4);
         }
-        a.plate(door+vec3(-w-.124f,1.68f,.072f),X*.178f,up*.172f,130+k,white,Z);
+        a.plate(door+vec3(-w-.167f,1.68f,.072f),X*.212f,up*.186f,h.display(k),white,Z);
+        if(tall)a.interior(false);
     }
     house.cabins.push_back({serial,{},{}});
     auto& c=house.cabins.back();
@@ -54,12 +59,13 @@ void buildHoist(Vessel& house,int serial){
         a.box(center+vec3(s*(x-.08f),1.194f,-z+.091f),{.032f,2.31f,.019f},Warm,amber);
         a.box(center+vec3(s*.588f,.012f,0),{.011f,.018f,z*1.876f},finish(2,0),white);
     }
-    float height=h.stops==2?.437f:1.36f;
-    a.box(center+vec3(0,1.30f,-z+.086f),{h.stops==2?.794f:1.14f,height,.049f},finish(3,0),white);
+    int columns=harukas::buttonColumns(h.stops);
+    float height=tall?.21f*((h.stops+columns-1)/columns)+.089f:h.stops==2?.437f:1.36f;
+    a.box(center+vec3(0,1.30f,-z+.086f),{tall?1.74f:h.stops==2?.794f:1.14f,height,.049f},finish(3,0),white);
     for(int i=0;i<h.stops;i++){
         vec3 p=center+h.button(i);
-        a.box(p-Z*.013f,{.218f,.201f,.019f},finish(2,0),white);
-        a.plate(p,X*.202f,up*.181f,130+i,white,Z);
+        a.box(p-Z*.013f,{tall?.179f:.218f,tall?.166f:.201f,.019f},finish(2,0),white);
+        a.plate(p,X*(tall?.156f:.202f),up*(tall?.151f:.181f),h.display(i),white,Z);
     }
     for(int i=0;i<2;i++){
         auto d=center+vec3((i?1.f:-1.f)*w*.5f,1.153f,z+.027f);
@@ -74,7 +80,7 @@ void buildHoist(Vessel& house,int serial){
 }
 bool Simulation::callLift(vec2 point){
     if(driving()||flight.pilot||!contact)return false;
-    for(int k=0;k<3;k++){
+    for(int k=0;k<liftCount;k++){
         auto& h=passenger[k];
         vec2 d=plane(player())-location(h);
         if(abs(d.x)>1.48f||abs(d.y)>3.635f)continue;
@@ -105,7 +111,7 @@ bool Simulation::callLift(vec2 point){
     return false;
 }
 void Simulation::residenceStep(float dt){
-    for(int i=0;i<3;i++){
+    for(int i=0;i<liftCount;i++){
         auto& h=passenger[i];
         auto& site=world().fleet[h.site];
         if(site.cabins.empty())continue;
@@ -120,7 +126,7 @@ void Simulation::residenceStep(float dt){
         if(car.phase==0){
             if(!carried)car.armed=1;
             bool summon=waiting&&car.source!=landing;
-            bool autoStart=h.stops==2&&carried&&contact&&car.armed&&!crossing;
+            bool autoStart=h.site==estateId&&carried&&contact&&car.armed&&!crossing;
             car.dwell=summon||autoStart?car.dwell+dt:0.f;
             if(car.dwell>(summon?.417f:1.18f)){
                 car.target=summon?landing:1-car.source;
@@ -133,8 +139,9 @@ void Simulation::residenceStep(float dt){
             if(car.gap<=0)car.phase=2;
         }else if(car.phase==2){
             float start=h.level(car.source),end=h.level(car.target),meters=abs(start-end);
-            float acceleration=.89f;
-            float cycle=meters/(h.stops==2?1.55f:3.26f)+acceleration;
+            float vmax=h.bank>=0?harukas::banks[h.bank].mpm/60.f:h.stops==2?1.55f:3.26f;
+            float acceleration=h.bank>=0?min(2.44f,.823f*sqrt(meters)):.89f;
+            float cycle=max(meters/vmax,acceleration)+acceleration;
             float before=car.y;
             car.clock=min(car.clock+dt,cycle);
             float t=car.clock,k=cycle-t;

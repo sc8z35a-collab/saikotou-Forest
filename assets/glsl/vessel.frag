@@ -3,6 +3,23 @@ in vec3 vP,vN,vTex,vTint;
 in float vDist;
 out vec4 outColor;
 uniform vec4 uHull;
+uniform highp sampler2DArray uContact;
+uniform highp float uStoreys[66];
+uniform vec4 uMapRect;
+float floorContact(vec3 p,float d){
+    // Lookup uses true elevations, including the B5/1F transition.
+    int i=0;
+    for(int j=64;j>0;j=j/2){
+        int next=min(i+j,64);
+        if(p.y+.021>=uStoreys[next])i=next;
+    }
+    float z=p.y-uStoreys[i];
+    float strength=1.-smoothstep(.025,.353,z);
+    vec2 q=(p.xz-uMapRect.xy)/uMapRect.zw;
+    float lod=clamp(log2(max(.001,d*.018)),0.,3.);
+    float oc=textureLod(uContact,vec3(q,float(i)),lod).r;
+    return 1.-strength*clamp(1.-oc,0.,.718);
+}
 uniform sampler2D uProbe,uWaves;
 uniform sampler2DArray uTiles;
 uniform sampler2DArray uFinishBase,uFinishFine;
@@ -24,7 +41,7 @@ vec3 reflections(vec3 dir,float blur){
     if(uHull.w<4.)p.y=(uHull.w+clamp(p.y,.012,.988))*.25;
     else{
         float tile=uHull.w-4.;
-        p=(clamp(p,vec2(.006,.012),vec2(.994,.988))+vec2(mod(tile,3.),floor(tile/3.)))/vec2(3.,5.);
+        p=(clamp(p,vec2(.006,.012),vec2(.994,.988))+vec2(mod(tile,4.),floor(tile/4.)))*.25;
     }
     vec3 env=textureLod(uProbe,p,blur).rgb;
     float sky=smoothstep(.35,.74,env.b)*smoothstep(-.112,.239,dir.y);
@@ -64,11 +81,25 @@ void main(){
         exterior=smoothstep(.063,.789,b.r);
         lum=b.gb;
     }
-    if(mat>=130&&mat<150){
-        int v=mat-129;
+    if(mat>=300&&mat<350){
+        float k=float(mat-300);
+        vec2 q=(clamp(vTex.xy,vec2(.005,.012),vec2(.995,.988))+vec2(mod(k,4.),floor(k*.25)))/vec2(4.,13.);
+        float ink=texture(uPier,q,-.42).r;
+        vec3 back=vec3(.033,.062,.073)*(.58+.63*uDay)+reflections(r,2.31)*.043;
+        vec3 panel=mix(back,c*(.896+.264*uDay),ink);
+        outColor=vec4(atmosphere(vP,panel),1.);return;
+    }
+    if(mat>=130&&mat<215){
+        bool basement=mat>=150&&mat<155;
+        int v=basement?155-mat:mat>=155?mat-154:mat-129;
         vec2 q=vTex.xy-.5;
         float a=v<10?readout(q,v):max(readout(q+vec2(.19,0.),v/10),readout(q-vec2(.19,0.),v%10));
-        vec3 tint=mix(vec3(.036,.041,.054),vec3(1.14,.879,.527),a);
+        if(basement){
+            vec2 z=q+vec2(.19,0.);
+            float l=1.-smoothstep(.017,.041,length(z-vec2(-.124,clamp(z.y,-.31,.31))));
+            a=max(max(readout(z,8)*step(-.04,z.y),l),readout(q-vec2(.19,0.),v));
+        }
+        vec3 tint=mix(vec3(.036,.041,.054),basement?vec3(.478,1.167,1.36):vec3(1.14,.879,.527),a);
         outColor=vec4(atmosphere(vP,tint),1.);return;
     }
     if(mat==10||mat==11||mat==12){
@@ -79,6 +110,37 @@ void main(){
         vec3 panel=scope(mat,vTex.xy,c);
         panel+=reflections(r,1.83)*(.037+.129*f)*(.357+.643*exterior);
         outColor=vec4(atmosphere(vP,panel),1.);return;
+    }
+    if(mat==215||mat==217){
+        // The curtain wall has a lightly reflective inner face and a
+        // double silver low-E coat outside. Cap mullions in the distance.
+        vec2 uv=vTex.xy;
+        vec2 cell=floor(uv),tile=fract(uv);
+        vec2 aa=min(vec2(.48),fwidth(uv));
+        float bay=fract(sin(dot(cell+floor(p.y/4.),vec2(37.02,51.42)))*113.743);
+        float ridge=1.-smoothstep(.011-aa.x*.56,.016+aa.x*.56,min(tile.x,1.-tile.x));
+        float hor=1.-smoothstep(.003-aa.y*.68,.009+aa.y*.68,min(tile.y,1.-tile.y));
+        float rim=max(ridge/(1.+14.*aa.x),hor/(1.+27.*aa.y));
+        bool outside=dot(normalize(vN),view)>0.;
+        float distant=smoothstep(57.,123.,vDist);
+        vec3 rr=normalize(r+vec3(.003,.011,-.002)*(bay-.5));
+        vec3 reflected=reflections(rr,.87);
+        float skyMix=smoothstep(-.134,.328,r.y)*smoothstep(10.,157.,p.y);
+        reflected=mix(reflected,skyColor(rr),skyMix*.85);
+        vec3 col=mix(c,reflected,.636+.25*f)*(.306+.796*uDay);
+        col*=.893+bay*.124;
+        col+=vec3(.123,.185,.252)*pow(sat(1.-abs(rr.y-.077)),6.)*uDay;
+        col+=vec3(1.15,.98,.71)*uDay*pow(sat(dot(r,uSun)),367.)*(1.-uStorm);
+        float op=outside?mix(.513+.225*f,.983,distant):.055+.257*f;
+        if(mat==217)op*=.665;
+        if(outside&&mat==215){
+            vec3 lived=mix(vec3(.16,.233,.298),vec3(.886,.658,.376),smoothstep(.685,.71,bay));
+            float strip=smoothstep(.118,.159,tile.y)*(1.-smoothstep(.186,.227,tile.y));
+            col+=lived*(.09+.781*strip+.201*bay)*(1.-uDay)*distant;
+        }
+        col=mix(col,vec3(.282,.37,.42)*(.206+.953*uDay),rim);
+        op=mix(op,1.,rim);
+        outColor=vec4(atmosphere(vP,col),min(op,1.));return;
     }
     if(mat==1){
         float phase=.873+.127*exterior;
@@ -132,7 +194,35 @@ void main(){
     float mirror=.044,gloss=.314;
     float ao=mix(.741,1.,exterior);
     vec3 noise=texture(uNoise,uv*.246).rgb;
-    if(mat>=119&&mat<=122){
+    if(mat==216){
+        float phase=vTex.y+sign(c.r-c.g)*uNow*1.25;
+        float edge=abs(fract(phase)-.5);
+        float groove=sin(512.*vTex.x)*.088*(1.-smoothstep(.004,.031,fwidth(vTex.x)));
+        float yellow=smoothstep(.436,.462,edge)+smoothstep(.463,.479,abs(vTex.x-.5));
+        c=mix(vec3(.292,.31,.33)+groove,vec3(.947,.646,.155),sat(yellow));
+        mirror=.083;gloss=.271;
+    }else if(mat==218||mat==220){
+        float slit=smoothstep(.44,.491,abs(fract(p.y*4.8)-.5))*(1.-smoothstep(.032,.144,fwidth(p.y)));
+        c*=.727+.196*noise.x+.103*noise.g;
+        c*=1.-.615*slit;
+        mirror=mat==218?.377:.124;gloss=.54;
+    }else if(mat==219){
+        vec2 tile=fract(p.xz*.5882);
+        vec2 edge=min(tile,1.-tile);
+        float joint=1.-smoothstep(.001,.004,min(edge.x,edge.y));
+        c*=.904+.109*noise.x+.047*noise.g-.291*joint;
+        mirror=.216;gloss=.735;
+    }else if(mat==221){
+        vec2 st=vTex.xy*2.-1.;
+        float sun=1.-smoothstep(.22,.226,length(st-vec2(-.38,-.19)));
+        float ridge=sin(st.x*4.+c.g*7.)*.071+noise.g*.023;
+        vec3 pigment=mix(vec3(.878,.85,.732),vec3(.844,.331,.203),sun);
+        pigment=mix(pigment,c,smoothstep(.04,.055,st.y+ridge));
+        pigment=mix(pigment,c*.47,smoothstep(.13,.15,st.y+sin(st.x*3.)*.277));
+        pigment=mix(pigment,vec3(.052,.154,.171),smoothstep(.55,.58,st.y+noise.r*.091));
+        c=pigment*(.849+.243*noise.r);
+        mirror=.026;gloss=.14;
+    }else if(mat>=119&&mat<=122){
         // Hammered gilt, polished trim and cut crystal. Project grain in
         // the moving hull frame, then perturb normals back in world space.
         vec3 local=vec3(dot(p.xz,uRoomAxis),p.y,dot(p.xz,vec2(-uRoomAxis.y,uRoomAxis.x)));
@@ -303,7 +393,7 @@ void main(){
         if(mat==115)c*=.82+.301*finishSample(7,uv*vec2(.371,.911)).r;
         mirror=.017;gloss=.17;
     }
-    float nearSurface=smoothstep(.0,.363,p.y);
+    float nearSurface=uHull.w==19.?1.:smoothstep(.0,.363,p.y);
     ao*=.49+.51*nearSurface;
     vec3 diffuse=lit(vP,n,c,ao,gloss,0.);
     float spec=pow(sat(dot(r,uSun)),mix(46.,303.,gloss));
@@ -315,5 +405,15 @@ void main(){
     vec3 lacquer=spec*uDirect*shadeAt(vP,n)*gloss;
     vec3 color=sqrt(max(vec3(0.),mix(diffuse*diffuse,env*env,reflection)+lacquer));
     color+=vec3(.085,.094,.109)*gloss*pow(sat(1.-abs(r.y-.063)),8.)*uDay;
+    if(uHull.w==19.){
+        // The dense atrium light field and direct sun can exceed display
+        // white. Reserve headroom for the windows and specular highlights.
+        float contact=floorContact(p,vDist);
+        float lift=mix(.71,1.,smoothstep(.67,.95,n.y));
+        color*=mix(1.,contact,lift);
+        vec3 e=color*(.916-.085*uDay);
+        vec3 excess=max(e-.713,0.);
+        color=min(e,vec3(.713))+excess/(1.+excess*3.42);
+    }
     outColor=vec4(atmosphere(vP,color),1.);
 }

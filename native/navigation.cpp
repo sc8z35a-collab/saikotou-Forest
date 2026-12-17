@@ -17,6 +17,8 @@ float clearance(const Island& map,vec2 p){
             high=max(high,map.land.at(p+vec2(i,j)*7.f));
     }
     float y=high> -2.81f?max(31.f,high+38.f):0.f;
+    if(length(max(abs(p-harukas::centre+vec2(10.4f,0))-vec2(56.2f,36.f),vec2(0)))<22.f)
+        y=max(y,map.fleet[arcId].base+319.f);
     if(distance(p,towerCenter)<35.f)y=max(y,map.land.at(towerCenter)+84.f);
     for(int i=0;i<4;i++)if(distance(p,lab::turbines[i])<lab::rotorRadius[i]+17.f)
         y=max(y,lab::rotorHeight[i]+lab::rotorRadius[i]+8.f);
@@ -56,7 +58,7 @@ void Simulation::helmTap(vec2 touch){
     auto& c=flight;
     c.home=false;
     if(touch.y<.36f){
-        c.air=true;c.height=clamp(c.height+42.f,42.f,212.f);
+        c.air=true;c.height=clamp(c.height+42.f,42.f,350.f);
         event(Chime);
     }else if(touch.y>.64f){
         c.height=max(0.f,c.height-42.f);
@@ -83,10 +85,13 @@ void Simulation::navigate(float dt){
             vec2 dir=dragonPier-n.center;
             float course=dist>1.07f?atan(-dir.x,dir.y):0.f;
             n.yaw+=clamp(angleDiff(n.yaw,course),-1.14f*dt,1.14f*dt);
-            // Highest peak is 163.255 m. This also clears its crowns.
-            wanted=212.f;
+            // The mountain canopy clears at 212 m. Use a higher
+            // cruise level only if the return leg crosses the tower.
+            vec2 toSky=harukas::centre-n.center;
+            float crossTrack=length(toSky-dir*sat(dot(toSky,dir)/max(.001f,dot(dir,dir))));
+            wanted=crossTrack<114.f?350.f:212.f;
             c.thrust=0;
-            if(dist>.012f&&n.altitude>207.f&&abs(angleDiff(n.yaw,course))<.178f){
+            if(dist>.012f&&n.altitude>wanted-5.f&&abs(angleDiff(n.yaw,course))<.178f){
                 float rate=clamp(2.f*dist,.067f,45.f);
                 n.center+=safe2(dir)*min(rate*dt,dist);
                 c.thrust=rate;
@@ -130,13 +135,13 @@ void Simulation::navigate(float dt){
             }
         }
         n.yaw=std::remainder(n.yaw,tau);
-        wanted=clamp(wanted,0.f,228.f);
+        wanted=clamp(wanted,0.f,364.f);
         float rate=clamp((wanted-n.altitude)*1.624f,-13.f,16.f);
         c.heave=approach(c.heave,rate,5.1f,dt);
         float travel=c.heave*dt;
         if(abs(wanted-n.altitude)<.008f||(wanted-n.altitude)*(wanted-n.altitude-travel)<=0){
             n.altitude=wanted;c.heave=0;
-        }else n.altitude=clamp(n.altitude+travel,0.f,228.f);
+        }else n.altitude=clamp(n.altitude+travel,0.f,364.f);
         save.yaw=std::remainder(save.yaw+angleDiff(yaw0,n.yaw),tau);
         save.heading=std::remainder(n.yaw+pi,tau);
     }

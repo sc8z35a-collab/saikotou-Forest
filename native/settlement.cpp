@@ -5,6 +5,7 @@ namespace {
 // Correct older saves only in the clearings whose elevations changed.
 bool reworked(vec2 p){
     if(p.x>-241.f&&p.x<401.f&&p.y>805.f&&p.y<1393.f)return true;
+    if(distance(p,harukas::centre)<131.f)return true;
     if(p.x>-273&&p.x<-159&&p.y>437&&p.y<590)return true;
     constexpr vec2 oldLandings[]={{-63,1191},{244,1205},{207,832},{-116,1213},{70,1127},{255,1004},
         {-300,521},{252,-746},{46,-1170},{-256,-285},{-55,1252}};

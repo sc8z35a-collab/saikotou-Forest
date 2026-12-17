@@ -7,7 +7,7 @@ out vec4 outColor;
 uniform sampler2D uWaves;
 uniform vec4 uRipples[6];
 uniform vec3 uHero;
-uniform vec2 uMooring;
+uniform vec2 uMooring,uArcade;
 uniform vec4 uMarina[11],uDragon;
 uniform vec2 uKeel;
 uniform vec3 uPosts[17];
@@ -22,6 +22,7 @@ float seabed(vec2 p){
 }
 void main(){
     vec3 p=vP;
+    if(all(lessThan(abs(p.xz-uArcade),vec2(46.,36.2))))discard;
     vec2 local=p.xz-uMooring;
     float hull=65.;
     if(local.y>-.01&&local.y<43.85&&abs(local.x)<14.){

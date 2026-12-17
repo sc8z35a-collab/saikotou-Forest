@@ -107,12 +107,21 @@ struct Vessel : FittedSpace {
     vector<Piece> pieces;
     vector<Rail> rails;
     vector<vec3> taps;
+    // A local spatial index keeps collision work proportional to what
+    // surrounds the feet, independently of the building's storey count.
+    struct CellList {vector<int> surfaces,walls,rails;};
+    vector<CellList> sectors;
+    void indexGeometry();
+    const CellList* chunk(vec2 p,float y)const;
+    float support(vec2 p,float top,float best)const;
+    bool obstacle(vec2 p,float bottom,float height,float radius,bool cam)const;
     vec3 center()const{
         vec3 p=lift(site.center,base);
         if(site.variant==quayId)return p+vec3(-4,1.1f,-16.5f);
         if(site.variant==dragonId)return p+up*3.18f;
         if(site.variant==estateId)return lift(estateCenter,base+4.6f);
         if(site.variant==towerId)return lift(towerCenter,base+35.f);
+        if(site.variant==arcId)return lift(harukas::centre,base+136.f);
         if(site.variant==0)return p+vec3(0,5.4f,6.3f);
         if(site.variant<firstCivil)return p+up*1.62f;
         return lift(precincts[site.variant-firstCivil],base+(site.villa?3.5f:1.62f));
@@ -122,6 +131,7 @@ struct Vessel : FittedSpace {
         if(site.variant==dragonId)return 15.6f;
         if(site.variant==estateId)return 27.5f;
         if(site.variant==towerId)return 47.f;
+        if(site.variant==arcId)return 184.f;
         return site.variant==0?40.6f:site.variant==14?16.f:site.villa?10.76f:8.5f;}
     bool underRing(vec3 p)const{
         vec2 q=plane(p)-site.center;
@@ -148,6 +158,7 @@ struct Vessel : FittedSpace {
         if(site.variant==quayId)return {{112,12,108},1.f,p-vec3(56,2,54)};
         if(site.variant==dragonId)return {{84,68,176},.16f,p-vec3(6.72f,1.92f,14.08f)};
         if(site.variant==estateId)return {{224,64,124},.212f,center()-vec3(23.744f,6.784f,13.144f)};
+        if(site.variant==arcId)return {{104,252,76},1.36f,p-vec3(74.8f,34.f,51.68f)};
         if(site.variant==towerId)return {{92,244,76},.32f,center()-vec3(14.72f,39.04f,12.16f)};
         if(site.variant==14)return {{160,62,104},.1575f,center()-vec3(12.6f,4.18f,8.19f)};
         if(site.variant==13)return {{120,64,84},.134f,center()-vec3(8.04f,4.13f,5.628f)};
@@ -221,6 +232,7 @@ struct Island {
     void buildAnnexes();
     void preparePrecincts();
     float surfaceWater(vec2 p)const{
+        if(harukas::foundation(p))return -200.f;
         return inPool(p)?fleet[estateId].base+.867f:land.water(p);
     }
     float lowHeadroom(vec2 p,float y)const;

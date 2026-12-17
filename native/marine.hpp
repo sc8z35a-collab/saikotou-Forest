@@ -70,6 +70,7 @@ void makePier(Vessel& pier);
 void makeDragon(Vessel& dragon);
 void makeEstate(Vessel& house);
 void makeTower(Vessel& house);
+void makeHarukas(Vessel& building);
 void buildHoist(Vessel& house,int serial);
 Batch skyline(const Batch& original,int type);
 void makeYacht(Vessel& yacht);

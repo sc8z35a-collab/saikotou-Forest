@@ -361,6 +361,21 @@ void Simulation::walkStep(float dt){
     }
     vec2 start=plane(player());
     vec2 move=plane(velocity)*dt;
+    float belt=0;
+    if(contact&&harukas::foundation(start)){
+        using namespace harukas;
+        for(int i=0;i<rises;++i){
+            int f=stepLevel(i);
+            vec2 d=start-centre-stepCentre(i);
+            float along=.5f*run-d.y,dh=rise(f);
+            if(abs(abs(d.x)-.814f)>.694f||along<-.17f||along>run+.17f)continue;
+            float expected=world().fleet[arcId].base+fl(f)+dh*sat(along/run);
+            if(abs(expected-player().y)>.122f)continue;
+            belt=(d.x>0?-1.f:1.f)*travelSpeed*run/sqrt(run*run+dh*dh);
+            move.y+=belt*dt;
+            break;
+        }
+    }
     auto floorY=[&](vec2 q,float step){
         float y=world().ground(q,player().y,step,&save.lift,&save.navigation);
         for(auto& hut:s.huts)if(hut.built){
@@ -393,7 +408,7 @@ void Simulation::walkStep(float dt){
         if(abs(move.y)>.00001f)attempt(plane(player())+vec2(0,move.y));
     }
     vec2 q=plane(player());
-    float actual=length(q-start)/max(dt,.00001f);
+    float actual=length(q-start-vec2(0,belt*dt))/max(dt,.00001f);
     speed=approach(speed,actual,13,dt);
     float ground=floorY(q,contact?jumpStep:.173f);
     float water=(save.navigation.dryDeck(player())||lab::enclosed(q,player().y))?-200.f:world().surfaceWater(q);
@@ -838,7 +853,7 @@ bool Simulation::restore(){
         if(state.seat>=4)return false;
     }else std::memcpy(&state,raw.data(),h.size);
     if(!std::isfinite(state.elapsed)||!std::isfinite(state.solar)||!std::isfinite(length(state.position))||
-       abs(state.position.x)>1370||abs(state.position.z)>2290||abs(state.position.y)>248||state.vitals.health<=0)return false;
+       abs(state.position.x)>1370||abs(state.position.z)>2290||abs(state.position.y)>396||state.vitals.health<=0)return false;
     for(int i=0;i<6;i++)if(state.stock[i]<0||state.stock[i]>stockLimit(i))return false;
     if(state.fronds<0||state.fronds>stockLimit(Thatch))return false;
     for(auto& camp:state.camps)if(!std::isfinite(length(camp.place))||!std::isfinite(camp.fuel))return false;

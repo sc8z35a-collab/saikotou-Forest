@@ -86,6 +86,18 @@ void Renderer::create(const Storage& files,const Island& map,int q){
         loadFinishes(files,"world/finishes.bin",modernBase,modernFine,modernIndex.data(),81);
         Image names=files.image("world/quay.webp");
         dockLetters.load(names.w,names.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,names.rgba.data(),true,false,true);
+        auto signs=files.image("world/arcade.webp");
+        require(signs.w==2048&&signs.h==1560,"High-rise signage atlas");
+        Bytes lettering(signs.w*signs.h);
+        for(size_t i=0;i<lettering.size();i++)lettering[i]=signs.rgba[i*4];
+        arcLetters.load(signs.w,signs.h,GL_R8,GL_RED,GL_UNSIGNED_BYTE,lettering.data(),true,false,true);
+        auto data=files.read("world/arc-contact.bin");
+        Bytes shadows(harukas::contactBytes);
+        uLongf length=shadows.size();
+        require(uncompress(shadows.data(),&length,data.data(),data.size())==Z_OK&&length==shadows.size(),"Arcade contact layer");
+        arcShade.setup(GL_TEXTURE_2D_ARRAY,true,false,true);
+        glTexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_R8,harukas::mapW,harukas::mapD,harukas::levels,0,GL_RED,GL_UNSIGNED_BYTE,shadows.data());
+        glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
         auto img=files.image("world/plates.webp");
         require(img.w==2048&&img.h==800,"Invalid research sign atlas");
         plates.load(img.w,img.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,img.rgba.data(),true,false,true);
@@ -113,7 +125,7 @@ void Renderer::create(const Storage& files,const Island& map,int q){
     }
     {
         auto image=files.image("world/precincts.webp");
-        require(image.w==2016&&image.h==1680,"Bad panoramas for civil spacecraft and houses");
+        require(image.w==2688&&image.h==1344,"Bad panoramas for civil spacecraft and houses");
         residentialProbe.load(image.w,image.h,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,image.rgba.data(),true,false,true);
     }
     mats.loadArray(files,"surf/%02d.webp",512,512,SurfaceCount);
@@ -234,7 +246,7 @@ void Renderer::destroy(){
     for(auto& h:vessels)h.destroy();
     appleCoat.destroy();appleDepth.destroy();traveller.destroy();
     for(auto& actor:walkers)for(auto& b:actor)b.destroy();
-    modernBase.destroy();modernFine.destroy();dockLetters.destroy();
+    modernBase.destroy();modernFine.destroy();dockLetters.destroy();arcLetters.destroy();arcShade.destroy();
     finishCoat.destroy();maritimeProbe.destroy();residentialProbe.destroy();
     for(auto& batch:facility)batch.destroy();
     for(auto& cab:vertical)cab.destroy();
@@ -451,7 +463,7 @@ void Renderer::drawVessels(const Frame& f,bool depth,bool glass){
         auto origin=offset.global(lift(v.site.center,v.base));
         vec3 center=offset.global(v.center());
         float d=distance(f.view.eye,center);
-        float range=id==towerId?1150.f:id==dragonId||id==quayId?582.f:id==0?675.f:293.f;
+        float range=id==arcId?1630.f:id==towerId?1150.f:id==dragonId||id==quayId?582.f:id==0?675.f:293.f;
         if(d>(f.aerial?max(870.f,range*1.79f):range)||!fr.visible(center,v.radius()))continue;
         if(!started){
             send(p,f,depth);
@@ -461,10 +473,14 @@ void Renderer::drawVessels(const Frame& f,bool depth,bool glass){
                 p.set("uFinishBase",10);p.set("uFinishFine",11);
                 p.setIntegers("uFinishIndex[0]",21,modernIndex.data());
                 dockLetters.bind(12);p.set("uPier",12);
+                arcShade.bind(14);p.set("uContact",14);
+                p.scalars("uStoreys[0]",harukas::levels+1,harukas::benchmark);
+                p.set("uMapRect",vec4(harukas::gridStart,harukas::pitchMetres*vec2(harukas::mapW,harukas::mapD)));
             }
             started=true;
         }
         if(!depth){
+            (id==arcId?arcLetters:dockLetters).bind(12);
             (id>=firstCivil?residentialProbe:maritimeProbe).bind(15);
             Vessel::Grid grid=v.grid();
             p.set("uHull",vec4(origin,float(id)));
@@ -474,7 +490,7 @@ void Renderer::drawVessels(const Frame& f,bool depth,bool glass){
         }
         if(!v.cabins.empty()||!v.storeys.empty())drawLevels(v,g,f,glass,depth);
         if(glass){g.glass.draw(stats,transform);continue;}
-        float switchover=(id==quayId||id==0?93.f:id==towerId?109.f:id>=firstModern?67.f:37.f);
+        float switchover=(id==quayId||id==0?93.f:id==arcId?189.f:id==towerId?109.f:id>=firstModern?67.f:37.f);
         if(depth)switchover*=.663f;
         if(quality==0)switchover*=.772f;
         if(v.geo.solid.indices.size()>14500&&d>switchover)g.distant.draw(stats,transform);
@@ -597,6 +613,8 @@ void Renderer::render(const Frame& f){
     float extent=f.aerial?145.f:quality==0?22.f:33.f;
     vec3 center=v.eye+lift(plane(v.front))*extent*.46f;
     center.y=world().land.at(plane(center))+5.f;
+    if(!f.aerial&&distance(plane(v.eye),harukas::centre)<96.f)
+        center.y=v.eye.y+v.front.y*extent*.36f;
     float snap=extent*2.f/shade.w;
     center=round(center/snap)*snap;
     shadowCenter=center;
@@ -649,7 +667,7 @@ void Renderer::render(const Frame& f){
     }else{
     gatherGround(f);
     send(terrain,f);
-    terrain.set("uShaft",lab::well);terrain.set("uInfinity",basin);
+    terrain.set("uArcade",harukas::centre);terrain.set("uShaft",lab::well);terrain.set("uInfinity",basin);
     for(int i=0;i<12;++i)terrain.set("uTrace["+std::to_string(i)+"]",f.trace[i]);
     for(int i=0;i<int(cars.size());++i){
         const auto& car=f.vehicles[i];
@@ -678,7 +696,7 @@ void Renderer::render(const Frame& f){
     sky.set("uFront",v.front);sky.set("uRight",v.right*(t*v.aspect));sky.set("uTop",v.top*t);flat();
     glDepthFunc(GL_LESS);
     glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-    send(sea,f);sea.set("uMooring",f.hiddenVessel==0?vec2(-5000):mooring);
+    send(sea,f);sea.set("uArcade",harukas::centre);sea.set("uMooring",f.hiddenVessel==0?vec2(-5000):mooring);
     for(int i=1;i<firstModern;i++){
         auto dock=berthAt(i);
         sea.set("uMarina["+std::to_string(i-1)+"]",vec4(f.hiddenVessel==i?vec2(5000):dock.center,

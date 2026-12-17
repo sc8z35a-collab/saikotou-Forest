@@ -34,15 +34,16 @@ void Renderer::drawLevels(const Vessel& v,VesselBatches& g,const Frame& f,bool g
     vec3 base=lift(v.site.center,v.base);
     vec3 from=f.view.eye-base;
     float lateral=length(plane(from));
+    bool complex=v.site.variant==arcId;
     for(int j=0;j<int(v.storeys.size());++j){
         auto& floor=v.storeys[j];
         auto& buf=g.levels[j];
         float height=abs(from.y-floor.level-1.44f);
-        if(lateral>=42.f||height>6.91f){
-            if(buf.active&&(height>12.7f||lateral>58.f))buf.destroy();
+        if(lateral>=(complex?115.f:42.f)||height>(complex?14.44f:6.91f)){
+            if(buf.active&&(height>(complex?18.6f:12.7f)||lateral>(complex?133.f:58.f)))buf.destroy();
             continue;
         }
-        if(depth&&height>5.48f)continue;
+        if(depth&&height>(complex?9.8f:5.48f))continue;
         if(!buf.active){
             buf.solid.load(floor.interior);
             buf.glass.load(floor.glass);
@@ -50,20 +51,20 @@ void Renderer::drawLevels(const Vessel& v,VesselBatches& g,const Frame& f,bool g
         }
         (glass?buf.glass:buf.solid).draw(stats);
     }
-    if(!v.pieces.empty()&&lateral<101.f){
+    if(!v.pieces.empty()&&lateral<(complex?146.f:101.f)){
         Frustum fr(depth?shadowVP:f.view.vp);
         vector<Instance> visible;
         for(size_t k=0;k<v.pieces.size();++k){
             auto& model=v.pieces[k];
             auto& buf=g.pieces[k];
             if(glass&&model.glass.indices.empty())continue;
-            float far=(model.outdoor?79.f:21.f)*(depth?.81f:1.f)+model.bounds;
+            float rangeLimit=(model.outdoor?79.f:complex?38.f:21.f)*(depth?.81f:1.f)+model.bounds;
             visible.clear();
             for(auto& pose:model.poses){
                 vec3 p(pose.origin);
                 vec3 d=p-f.view.eye;
-                if(!model.outdoor&&abs(d.y+1.38f)>4.91f)continue;
-                if(dot(d,d)<far*far&&fr.visible(p,model.bounds))visible.push_back(pose);
+                if(!model.outdoor&&abs(d.y+1.38f)>(complex?10.12f:4.91f))continue;
+                if(dot(d,d)<rangeLimit*rangeLimit&&fr.visible(p,model.bounds))visible.push_back(pose);
             }
             if(visible.empty())continue;
             if(!buf.active){
@@ -73,9 +74,35 @@ void Renderer::drawLevels(const Vessel& v,VesselBatches& g,const Frame& f,bool g
             (glass?buf.glass:buf.solid).draw(stats,visible);
         }
     }
-    if(glass||lateral>47.f)return;
+    if(glass||lateral>(complex?110.f:47.f))return;
+    if(complex){
+        using namespace harukas;
+        vector<Instance> castings;
+        for(int lane=0;lane<rises;lane++){
+            int f0=stepLevel(lane);
+            float lo=fl(f0),dy=rise(f0);
+            vec2 c=stepCentre(lane);
+            if(from.y<lo-3.f||from.y>lo+dy+5.2f||distance(c,plane(from))>31.f)continue;
+            constexpr int count=28;
+            float h=run/count,r=dy/count;
+            float phase=fract(f.time*travelSpeed/sqrt(r*r+h*h));
+            for(float sign:{-1.f,1.f})for(int j=-1;j<=count;j++){
+                float t=j+sign*phase;
+                float a=max(0.f,t),b=min(float(count),t+1.f);
+                if(b-a<.002f)continue;
+                vec3 q(c.x+.814f*sign,lo+b*r,c.y+run*.5f-h*(a+b)*.5f);
+                castings.emplace_back(base+q,0,vec3(1,r+.023f,h*(b-a)));
+            }
+        }
+        if(!castings.empty()){
+            auto& proto=g.pieces.back();
+            if(!proto.active){proto.solid.load(v.pieces.back().mesh);proto.active=true;}
+            proto.solid.draw(stats,castings);
+        }
+    }
     for(auto& cabin:v.cabins){
         auto& h=passenger[cabin.serial];
+        if(complex&&distance(plane(from),h.at)>51.f)continue;
         auto& l=f.navigation.lifts[cabin.serial];
         auto& gpu=vertical[cabin.serial];
         if(abs(from.y-l.y)<10.f)gpu.car.draw(stats,Instance(up*l.y));

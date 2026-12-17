@@ -7,7 +7,7 @@
 - 横画面、マルチタッチ、OpenGL ES 3.0 が必要です。端末の GPU や発熱に応じて描画性能は異なります。
 - サウンドは AAudio で合成します。ネットワークや外部ストレージのアクセス権限は要求しません。
 
-Android 9 の x86_64 エミュレーターで配布 APK を起動し、導入部からの操作、採取、荷物の開閉、ランタンの点灯を確認しました。ホーム画面に戻った後でプロセスを終了し、再起動しても場所、所持品、点灯状態が残ることを確認しています。ARM64 版はビルド、署名、パッケージ構成と ELF アラインメントを検査しています。実機でのフレームレート、消費電力、長時間プレイ時の発熱は未測定です。
+初期版は Android 9 の x86_64 エミュレーターで配布 APK を起動し、導入部からの操作、採取、荷物の開閉、ランタンの点灯を確認しました。ホーム画面に戻った後でプロセスを終了し、再起動しても場所、所持品、点灯状態が残ることを確認しています。ARM64 版はビルド、署名、パッケージ構成と ELF アラインメントを検査しています。実機でのフレームレート、消費電力、長時間プレイ時の発熱は未測定です。
 
 ![Android 9 で再起動後に荷物を開いた画面。ヤシの実 1 個とランタンの点灯表示が残っている](screens/resume.jpg)
 
@@ -18,7 +18,7 @@ Android 9 の x86_64 エミュレーターで配布 APK を起動し、導入部
 Linux x86_64 上で Bash、JDK 17 または 21、Python 3、curl、tar、OpenSSL、zip と Android SDK を用意します。SDK の構成は Platform 35、Build Tools 35.0.0、NDK 27.2.12479018 です。テスト端末を操作する場合は Platform Tools も使います。
 
 ```bash
-git clone --branch codex/island-survival --single-branch https://github.com/sc8z35a-collab/saikotou-Forest.git
+git clone --branch main --single-branch https://github.com/sc8z35a-collab/saikotou-Forest.git
 cd saikotou-Forest
 export ANDROID_HOME=/path/to/android-sdk
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
@@ -29,7 +29,7 @@ tools/build-android.sh
 
 初回はローカルテスト用の署名鍵を作ります。独自の鍵を使う場合は、リポジトリの外に置いたキーストアとパスワードファイルをそれぞれ `SAIKOTOU_KEYSTORE` と `SAIKOTOU_PASSWORD_FILE` に指定します。パスワードや鍵は共有しないでください。既存のインストールをデータごと更新するには同じ署名鍵が必要です。
 
-配布版の検証では、公開ブランチから新たに取得したソースを同じツールチェーンでビルドし、別の鍵で署名しました。APK を ZIP として展開し、署名ファイル `META-INF/SAIKOTOU.RSA` を除く全 149 項目の内容が配布版とバイト単位で一致することを確認しました。
+初期配布版の検証では、公開ブランチから新たに取得したソースを同じツールチェーンでビルドし、別の鍵で署名しました。APK を ZIP として展開し、署名ファイル `META-INF/SAIKOTOU.RSA` を除く全 149 項目の内容が配布版とバイト単位で一致することを確認しました。
 
 ## 配布ファイルを検証する
 

@@ -3,17 +3,18 @@ namespace isle {
 void Island::preparePrecincts(){
     // Save files use persistent integer ids. Relocate any resource affected by
     // a foundation after generation, keeping its population and regrowth timer.
-    for(int k=int(civil.size());k<13;k++){
-        vec2 p=k==11?estateCenter:k==12?towerCenter:precincts[k];
-        vec2 half=k==11?vec2(21.391f,13.153f):k==12?vec2(14.2f,16.65f):clearanceSize(k);
+    for(int k=int(civil.size());k<14;k++){
+        vec2 p=k==11?estateCenter:k==12?towerCenter:k==13?harukas::centre:precincts[k];
+        vec2 half=k==11?vec2(21.391f,13.153f):k==12?vec2(14.2f,16.65f):k==13?vec2(51.8f,47.5f):clearanceSize(k);
         auto margin=[&](vec2 q){return length(max(abs(q-p)-half,vec2(0)));};
-        float y=land.at(p),r=k==11?23.f:k==12?24.5f:10.5f;
+        float y=land.at(p),r=k==11?23.f:k==12?24.5f:k==13?32.5f:10.5f;
         vector<Prop> reset;
         for(auto& c:cells){
             auto& props=c.props;
             props.erase(std::remove_if(props.begin(),props.end(),[&](const Prop& prop){
                 vec2 q=plane(prop.pos());float a=margin(q);
-                if(k==12&&a<.41f&&prop.id<0&&prop.type>=Thorn&&prop.type<=LeafFall)return true;
+                if(k>=12&&a<.41f&&prop.id<0&&prop.type>=Thorn&&prop.type<=LeafFall)return true;
+                if(k==13&&prop.id<0&&q.x<p.x-39&&q.x>p.x-78&&q.y>p.y-8&&q.y<p.y+47)return true;
                 if(prop.type<=Coconut){
                     // Keep branches out of the living room view. Retain
                     // low ground cover and a wooded backdrop on both sides.
@@ -77,6 +78,12 @@ void Island::buildAnnexes(){
     high.site={towerCenter,true,towerId};high.base=land.at(towerCenter);
     high.extent={16.f,16.f};
     yard::makeTower(high);
+    auto& arc=fleet[arcId];
+    arc.site={harukas::centre,true,arcId};arc.base=land.at(arc.site.center);
+    arc.extent={78.f,55.f};
+    yard::makeHarukas(arc);
+    arc.indexGeometry();
+    high.indexGeometry();
 }
 float Island::lowHeadroom(vec2 p,float y)const{
     const auto& gt=fleet[firstCivil+2];

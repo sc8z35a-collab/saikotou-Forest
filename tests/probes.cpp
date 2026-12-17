@@ -18,13 +18,13 @@ int main(int argc,char** argv) try {
         return load(path);
     };
     if(residential)fs.image=[load=fs.image](const string& path){
-        if(path=="world/precincts.webp")return Image{2016,1680,Bytes(2016*1680*4,79)};
+        if(path=="world/precincts.webp")return Image{2688,1344,Bytes(2688*1344*4,79)};
         return load(path);
     };
     Island map;map.build(fs);
     Renderer renderer;renderer.create(fs,map);renderer.resize(n,n);
     std::ofstream out(argv[1],std::ios::binary);
-    int nx=residential?3:craft?1:2,ny=residential?5:4;
+    int nx=residential?4:craft?1:2,ny=4;
     out<<"P6\n"<<w*nx<<" "<<h*ny<<"\n255\n";
     Bytes buf(nx*ny*w*h*3);
     for(int k=residential?firstCivil:0;k<(residential?fleetSize:craft?4:int(cars.size()));k++){

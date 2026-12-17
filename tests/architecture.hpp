@@ -104,7 +104,7 @@ struct Walk {
         auto& h=passenger[id];auto& l=sim.save.navigation.lifts[id];
         if(!automatic)buttons(id,stop);
         sim.moveAxis=vec2(0);
-        for(int i=0;i<3200&&(l.phase||l.source!=stop);i++){
+        for(int i=0;i<7200&&(l.phase||l.source!=stop);i++){
             tick();require(l.valid(h),"invalid lift");
             if(abs(l.y-local().y)>.021f){
                 logMessage("At %.3f vs platform %.3f",local().y,l.y);

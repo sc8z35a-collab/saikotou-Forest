@@ -14,7 +14,16 @@ struct Displacement {
 };
 struct Navigation {
     std::array<float,firstModern> heave{};
-    std::array<Ride,3> lifts{Ride(.9f),Ride(.15f),Ride(.15f)};
+    std::array<Ride,liftCount> lifts=[](){
+        std::array<Ride,liftCount> c;
+        for(int i=0;i<liftCount;++i){
+            auto& h=passenger[i];
+            int initial=h.nearest(0.f);
+            c[i]=Ride(h.level(initial));
+            c[i].source=c[i].target=initial;
+        }
+        return c;
+    }();
     vec2 center=dragonPier;
     float yaw=0,altitude=0,swell=0;
     Displacement offset(int id)const{
@@ -29,9 +38,9 @@ struct Navigation {
     }
     bool valid()const{
         if(!std::isfinite(length(center))||abs(center.x)>1120||abs(center.y)>1900||
-           !std::isfinite(yaw)||abs(yaw)>pi+.001f||!(altitude>=0&&altitude<=228)||
+           !std::isfinite(yaw)||abs(yaw)>pi+.001f||!(altitude>=0&&altitude<=364)||
            !(abs(swell)<.6f))return false;
-        for(int i=0;i<3;i++)if(!lifts[i].valid(passenger[i]))return false;
+        for(int i=0;i<liftCount;i++)if(!lifts[i].valid(passenger[i]))return false;
         for(float a:heave)if(!(abs(a)<.068f))return false;
         return true;
     }

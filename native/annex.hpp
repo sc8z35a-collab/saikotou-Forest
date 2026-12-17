@@ -20,7 +20,7 @@ inline constexpr std::array<CraftSpec,8> civil{{
 }};
 // Stationary models use their physical chart position and a local datum.
 inline constexpr int firstCivil=4,firstModern=firstCivil+int(civil.size()),quayId=15,
-    dragonId=16,estateId=17,towerId=18,fleetSize=19;
+    dragonId=16,estateId=17,towerId=18,arcId=19,fleetSize=20;
 inline constexpr std::array<vec2,11> precincts{{
     {225,1374},{238,1374},{251,1374},{184,1353},{197,1353},{210,1353},
     {235,1353},{249,1353}, {109,1158},{164,875},{72,1227}

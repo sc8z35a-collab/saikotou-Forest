@@ -87,7 +87,7 @@ cars)
     linktest cars
     "$build/cars" "$out"
     ;;
-fleet|lab|residences|walker|harbor|estate|tower)
+fleet|lab|residences|walker|harbor|estate|tower|atrium)
     linktest "$mode"
     "$build/$mode" "$out"
     ;;

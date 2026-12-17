@@ -50,8 +50,10 @@ void Island::build(const Storage& files){
 float Island::ground(vec2 p,float before,float step,const lab::LiftState* car,const Navigation* nav)const{
     if(station&&lab::enclosed(p,before))
         return station->ground(p,before,step,car?*car:lab::LiftState{});
-    float best=inPool(p)?fleet[estateId].base-.54f:land.at(p);
-    for(int k=0;k<3;++k){
+    float best=harukas::foundation(p)?fleet[arcId].base+harukas::fl(-5):
+               inPool(p)?fleet[estateId].base-.54f:land.at(p);
+    int active=abs(p.x-harukas::centre.x)<73.f&&abs(p.y-harukas::centre.y)<52.f?liftCount:harukas::firstLift;
+    for(int k=0;k<active;++k){
         const auto& shaft=passenger[k];
         if(fleet[shaft.site].cabins.empty()||!shaft.inCar(p-location(shaft)))continue;
         float y=fleet[shaft.site].base+(nav?nav->lifts[k].y:shaft.level(0));
@@ -75,10 +77,7 @@ float Island::ground(vec2 p,float before,float step,const lab::LiftState* car,co
         auto pose=displacement(nav,v.site.variant);
         vec2 q=pose.local(p);
         if(!v.near(q))continue;
-        for(auto& d:v.floors)if(d.contains(q,.022f)){
-            float y=d.y(q)+pose.delta.y;
-            if(y<=before+step)best=max(best,y);
-        }
+        best=v.support(q,before+step-pose.delta.y,best-pose.delta.y)+pose.delta.y;
     }
     if(length(p-headland)<3.53f)best=max(best,towerTread(p-headland,before,step));
     around(p,6,[&](const Prop& o){
@@ -96,8 +95,9 @@ bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam,const lab::Lif
         if(station->hits(p,bottom,h,r,cam,car?*car:lab::LiftState{}))return true;
         if(lab::enclosed(p,bottom))return false;
     }
-    if(cam&&land.at(p)>bottom-r&&!inPool(p))return true;
-    for(int k=0;k<3;++k){
+    if(cam&&land.at(p)>bottom-r&&!inPool(p)&&!harukas::foundation(p))return true;
+    int active=abs(p.x-harukas::centre.x)<73.f&&abs(p.y-harukas::centre.y)<52.f?liftCount:harukas::firstLift;
+    for(int k=0;k<active;++k){
         const auto& shaft=passenger[k];
         vec2 d=p-location(shaft);
         if(abs(d.x)>2.5f+r||abs(d.y)>2.5f+r||fleet[shaft.site].cabins.empty())continue;
@@ -144,12 +144,7 @@ bool Island::blocked(vec2 p,float bottom,float h,float r,bool cam,const lab::Lif
             vec2 d=abs(q-dragonPier);
             if(!cam&&base<3.12f&&base+h>.8f&&d.x>3.438f-r&&d.x<3.623f+r&&d.y<1.01f+r)return true;
         }
-        for(const auto& rail:vessel.rails)if((!cam||rail.camera)&&rail.blocks(q,base,h,r))return true;
-        for(const auto& w:vessel.walls)if((!cam||w.camera)&&w.intersects(q,base,h,r))return true;
-        for(const auto& f:vessel.floors)if(f.contains(q,.009f)){
-            float surface=f.y(q)+pose.delta.y;
-            if(surface>bottom+(cam?.036f:jumpStep+.017f)&&surface<bottom+h+.117f)return true;
-        }
+        if(vessel.obstacle(q,base,h,r,cam))return true;
     }
     if(length(p-headland)<4.64f&&towerBarrier(p-headland,bottom,h,r,cam))return true;
     bool hits=false;
@@ -321,7 +316,8 @@ void Island::detail(PlantPatch& patch,int x,int z)const{
         vec2 p=vec2(x,z)*12.f+vec2(dx,dz);
         float y=land.at(p);if(y<-.45f||land.depth(p)>.012f)continue;
         vec4 m=land.soil(p);
-        bool onPad=(abs(p.x-225.f)<3.7f&&p.y>1309.f)||
+        bool onPad=all(lessThan(abs(p-harukas::centre),vec2(52.653f,48.17f)))||
+            (abs(p.x-225.f)<3.7f&&p.y>1309.f)||
             all(lessThan(abs(p-estateCenter),vec2(21.5f,13.171f)))||
             all(lessThan(abs(p-towerCenter),vec2(14.5f,12.5f)));
         for(size_t k=civil.size();k<precincts.size();++k){

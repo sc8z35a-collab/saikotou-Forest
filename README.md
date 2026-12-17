@@ -2,9 +2,11 @@
 
 波打ち際で目を覚ます。振り返ると、砂に乗り上げた舟がある。
 
-[Android 版をダウンロード（23.43 MB）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/codex/island-survival/distribution/Saikotou-Forest.apk)　·　[SHA-256](distribution/SHA256SUMS)
+[Android 1.4 をダウンロード](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/main/distribution/Saikotou-Forest.apk)　·　[SHA-256](distribution/SHA256SUMS)
 
-[漂着シーン（24 秒）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/codex/island-survival/docs/arrival.mp4)　·　[浜から木造家屋の中へ（24 秒）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/codex/island-survival/docs/walk.mp4)
+[1.4 の実装一覧とゲーム画面](docs/release-1.4.md)　·　[地下研究所の設計図](docs/plans/Research-Station.pdf)
+
+[漂着シーン（24 秒）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/main/docs/arrival.mp4)　·　[浜から木造家屋の中へ（24 秒）](https://github.com/sc8z35a-collab/saikotou-Forest/raw/refs/heads/main/docs/walk.mp4)
 
 どちらもゲーム本体を PC で描画した音声付きの映像です。歩行映像では移動と視点操作のタッチ入力を再現しています。
 

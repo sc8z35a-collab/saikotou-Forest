@@ -2,6 +2,7 @@
 // G the contribution from warm fixtures, B that from cool fixtures. Tinted
 // glazing admits sky. The GPU looks up this field at the normal-offset point.
 #include "marine.hpp"
+#include "bake-apron.hpp"
 #include <fstream>
 #include <cstdio>
 #include <numeric>
@@ -116,11 +117,12 @@ int main(int argc,char** argv)try{
         Batch tmp;
         for(auto& item:vessel.pieces)for(auto& inst:item.poses){
             tmp.clear();
-            mat3 heading(lateral(inst.origin.w),up,-forward(inst.origin.w));
+            mat3 heading(lateral(inst.origin.w)*inst.size.x,up*inst.size.y,-forward(inst.origin.w)*inst.size.z);
             tmp.append(item.mesh,vec3(inst.origin),heading);
             field.voxelize(tmp);
         }
         field.write("assets/"+Vessel::lightFile(id));
+        if(id==arcId)harukas::writeContact(vessel,"assets/world/arc-contact.bin");
     }
     return 0;
 }catch(const std::exception& e){fprintf(stderr,"%s\n",e.what());return 1;}
